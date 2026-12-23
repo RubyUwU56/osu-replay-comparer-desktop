@@ -1,0 +1,30 @@
+directories:
+  output: build-out
+  buildResources: build
+appId: com.lena.osu-replay-compare
+productName: osu! Replay Compare
+files:
+  - filter:
+      - main.js
+      - preload.js
+      - app.html
+      - src/**/*
+      - overlay/**/*
+      - package.json
+extraResources:
+  - from: release-assets/danser
+    to: danser
+    filter:
+      - '**/*'
+      - '!videos/**'
+      - '!replays/**'
+      - '!replays_quiz/**'
+      - '!apikey.txt'
+      - '!*.db'
+      - '!*.log'
+      - '!settings/osu-api.json'
+win:
+  target:
+    - nsis
+    - portable
+electronVersion: 33.4.11

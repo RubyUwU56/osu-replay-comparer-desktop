@@ -1,0 +1,49 @@
+{
+  "name": "osu-replay-desktop",
+  "version": "1.0.0",
+  "description": "osu! Replay Compare Desktop App with bundled danser",
+  "author": "Lena",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "lzma": "^2.3.2"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.lena.osu-replay-compare",
+    "productName": "osu! Replay Compare",
+    "files": [
+      "src/**/*",
+      "overlay/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "release-assets/danser",
+        "to": "danser",
+        "filter": [
+          "**/*",
+          "!videos/**",
+          "!replays/**",
+          "!replays_quiz/**",
+          "!apikey.txt",
+          "!*.db",
+          "!*.log",
+          "!settings/osu-api.json"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    }
+  }
+}

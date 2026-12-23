@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+build-final/
+videos/
+*.mp4
+*.osr
+osu-api.json
+credentials.json
+.env
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>osu!lazer Replay Compare</title>
+  <style>
+    :root {
+      --bg: #110e19;
+      --surface: rgba(28, 23, 41, 0.86);
+      --surface-2: rgba(41, 33, 61, 0.92);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f8f5ff;
+      --muted: #b0a3c7;
+      --pink: #ff66aa;
+      --cyan: #66d9ff;
+      --ok: #66f0a5;
+      --err: #ff7b7b;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Torus", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #2b183d 0%, var(--bg) 55%);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    #trianglesBg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--pink), var(--cyan));
+      box-shadow: 0 0 18px rgba(255, 102, 170, 0.7);
+    }
+    h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.2px; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 102, 170, 0.16);
+      border: 1px solid rgba(255, 102, 170, 0.35);
+      color: #ff9ec9;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .card h2 { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+
+    .osu-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+    .osu-subdirs {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, Consolas, monospace;
+      word-break: break-all;
+    }
+
+    .api-box { display: none; }
+    .api-box.open { display: block; }
+    .api-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center; }
+    input[type="text"], input[type="password"] {
+      padding: 9px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(12, 9, 20, 0.9);
+      color: var(--text);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    .profiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .profile-card {
+      background: linear-gradient(145deg, rgba(35, 25, 52, 0.92), rgba(22, 17, 33, 0.92));
+      border: 1px solid rgba(255, 102, 170, 0.28);
+      border-radius: var(--radius);
+      padding: 16px;
+      backdrop-filter: blur(14px);
+    }
+    .profile-card[data-slot="B"] { border-color: rgba(102, 217, 255, 0.28); }
+    .profile-top { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .avatar-box {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      border: 2px solid var(--pink);
+      background: linear-gradient(135deg, var(--pink), #7c4dff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 22px;
+      color: #110e19;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 6px 20px rgba(255, 102, 170, 0.28);
+    }
+    .profile-card[data-slot="B"] .avatar-box {
+      border-color: var(--cyan);
+      background: linear-gradient(135deg, var(--cyan), #4c6fff);
+      box-shadow: 0 6px 20px rgba(102, 217, 255, 0.28);
+    }
+    .avatar-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .profile-meta { flex: 1; min-width: 0; }
+    .profile-name-row { display: flex; align-items: center; gap: 8px; }
+    .profile-name { font-size: 20px; font-weight: 800; }
+    .flag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      font-weight: 700;
+    }
+    .flag-img {
+      width: 22px;
+      height: 15px;
+      border-radius: 3px;
+      object-fit: cover;
+      display: block;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+    body.dual-fullscreen .flag-img { width: 28px; height: 19px; }
+    .profile-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .profile-stats { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+    .stat-pill { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+    .stat-pill.rank { border-color: rgba(255, 102, 170, 0.45); color: #ffb3d6; font-weight: 700; }
+    .profile-card[data-slot="B"] .stat-pill.rank { border-color: rgba(102, 217, 255, 0.45); color: #a8ecff; }
+    .profile-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+    .btn:hover { border-color: var(--pink); }
+    .btn:active { transform: scale(0.98); }
+    .btn.primary { background: linear-gradient(135deg, var(--pink), #ff8cc2); color: #110e19; border-color: transparent; }
+    .btn.cyan { background: linear-gradient(135deg, var(--cyan), #91e5ff); color: #110e19; border-color: transparent; }
+    .btn.danger { background: rgba(255, 95, 125, 0.16); color: var(--err); border-color: rgba(255, 95, 125, 0.38); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    select {
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+      max-width: 240px;
+    }
+    .status { font-size: 13px; color: var(--muted); word-break: break-word; }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+    .time-readout { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--muted); margin-left: auto; }
+    #scrubber { width: 100%; margin-top: 10px; accent-color: var(--pink); }
+
+    .queue-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .queue-item { background: rgba(11, 8, 18, 0.85); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .queue-head { display: flex; justify-content: space-between; font-size: 12px; font-family: ui-monospace, Consolas, monospace; margin-bottom: 6px; }
+    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: #07050c; border: 1px solid var(--border); overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.25s ease; }
+    .progress-fill.a { background: var(--pink); }
+    .progress-fill.b { background: var(--cyan); }
+    .queue-log { margin-top: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Consolas, monospace; }
+
+    .players-stage { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .stage-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+    .stage-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; }
+    .stage-title-a { color: var(--pink); font-weight: 800; }
+    .stage-title-b { color: var(--cyan); font-weight: 800; }
+    .media-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #050408; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    video, canvas.playfield { width: 100%; height: 100%; display: block; object-fit: contain; }
+    .hidden { display: none; }
+    .keys-row { display: flex; gap: 6px; margin-top: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    .key-pill { padding: 3px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+    .key-pill.active-a { background: var(--pink); color: #110e19; border-color: transparent; font-weight: 700; }
+    .key-pill.active-b { background: var(--cyan); color: #110e19; border-color: transparent; font-weight: 700; }
+
+    .fs-profile { display: none; }
+
+    canvas.lifebar { width: 100%; height: 105px; display: block; background: #07050c; border: 1px solid var(--border); border-radius: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 7px 9px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); text-align: left; vertical-align: top; }
+    th { color: var(--muted); width: 38%; font-weight: 600; }
+    .mono { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+    .compare-table td.a { color: var(--pink); font-weight: 700; }
+    .compare-table td.b { color: var(--cyan); font-weight: 700; }
+    .empty { color: var(--muted); font-size: 13px; }
+
+    body.dual-fullscreen { padding: 0; overflow: hidden; background: radial-gradient(circle at top, #1f1430 0%, #07050c 60%); }
+    body.dual-fullscreen #trianglesBg, body.dual-fullscreen .app-shell > :not(#dualStage) { display: none !important; }
+    body.dual-fullscreen .app-shell { max-width: none; width: 100vw; height: 100vh; margin: 0; }
+    body.dual-fullscreen #dualStage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100vw; height: 100vh; margin: 0; padding: 16px; }
+    body.dual-fullscreen .stage-box { border: none; border-radius: 18px; padding: 0; background: transparent; display: flex; flex-direction: column; justify-content: center; gap: 14px; height: calc(100vh - 32px); }
+    body.dual-fullscreen .stage-header, body.dual-fullscreen .keys-row { display: none; }
+    body.dual-fullscreen .fs-profile {
+      display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 18px;
+      background: linear-gradient(135deg, rgba(35, 25, 52, 0.94), rgba(18, 13, 28, 0.94));
+      border: 1px solid rgba(255, 102, 170, 0.35); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    body.dual-fullscreen .stage-box.b .fs-profile { border-color: rgba(102, 217, 255, 0.35); }
+    body.dual-fullscreen .fs-avatar {
+      width: 78px; height: 78px; border-radius: 20px; overflow: hidden; flex-shrink: 0;
+      border: 3px solid var(--pink); background: linear-gradient(135deg, var(--pink), #7c4dff);
+      display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 28px; color: #110e19;
+    }
+    body.dual-fullscreen .stage-box.b .fs-avatar { border-color: var(--cyan); background: linear-gradient(135deg, var(--cyan), #4c6fff); }
+    body.dual-fullscreen .fs-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    body.dual-fullscreen .fs-info { flex: 1; min-width: 0; }
+    body.dual-fullscreen .fs-name-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    body.dual-fullscreen .fs-name { font-size: 26px; font-weight: 900; letter-spacing: -0.3px; }
+    body.dual-fullscreen .fs-stats { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-family: ui-monospace, Consolas, monospace; }
+    body.dual-fullscreen .media-wrap { width: 100%; flex: 1; aspect-ratio: auto; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; background: #0d0914; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+  </style>
+</head>
+<body>
+  <canvas id="trianglesBg"></canvas>
+
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>osu!lazer Replay Compare</h1>
+      </div>
+      <div class="topbar-right">
+        <button id="toggleApiBtn" class="btn" type="button">osu! API Keys</button>
+        <span class="badge">LAZER UI</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>osu! Folder</h2>
+      <div class="osu-row">
+        <input id="osuBaseDirInput" type="text" placeholder="Select your osu! folder (e.g. D:\osu!)" readonly />
+        <button id="osuDirBtn" class="btn primary" type="button">Select osu! Folder</button>
+      </div>
+      <div id="osuSubdirsInfo" class="osu-subdirs">Songs: — | Skins: — | Replays: —</div>
+    </div>
+
+    <div id="apiBox" class="card api-box">
+      <h2>osu! API v2 (Client Credentials)</h2>
+      <div class="api-grid">
+        <input id="osuClientId" type="text" placeholder="Client ID" />
+        <input id="osuClientSecret" type="password" placeholder="Client Secret (leave blank to keep)" />
+        <button id="saveApiBtn" class="btn primary" type="button">Save &amp; Reload</button>
+      </div>
+      <div id="apiStatus" class="status" style="margin-top: 8px;">Not saved yet.</div>
+    </div>
+
+    <div class="profiles">
+      <div class="profile-card" data-slot="A">
+        <div class="profile-top">
+          <div id="avatarA" class="avatar-box">A</div>
+          <div class="profile-meta">
+            <div class="profile-name-row">
+              <div id="nameA" class="profile-name">Player A</div>
+              <span id="flagA" class="flag-pill hidden"></span>
+            </div>
+            <div id="metaA" class="profile-sub">No .osr file selected yet</div>
+          </div>
+        </div>
+        <div id="statsA" class="profile-stats">
+          <span class="stat-pill">Acc: —</span>
+          <span class="stat-pill">Combo: —</span>
+          <span class="stat-pill">Mods: —</span>
+        </div>
+        <div class="profile-actions">
+          <button id="pickA" class="btn primary" type="button">Select Replay A</button>
+          <select id="skinSelectA" title="Skin for Player A">
+            <option value="default" selected>Skin A: default</option>
+          </select>
+          <button id="refreshApiA" class="btn" type="button">API A</button>
+          <button id="avatarBtnA" class="btn" type="button">Avatar A</button>
+        </div>
+      </div>
+
+      <div class="profile-card" data-slot="B">
+        <div class="profile-top">
+          <div id="avatarB" class="avatar-box">B</div>
+          <div class="profile-meta">
+            <div class="profile-name-row">
+              <div id="nameB" class="profile-name">Player B</div>
+              <span id="flagB" class="flag-pill hidden"></span>
+            </div>
+            <div id="metaB" class="profile-sub">No .osr file selected yet</div>
+          </div>
+        </div>
+        <div id="statsB" class="profile-stats">
+          <span class="stat-pill">Acc: —</span>
+          <span class="stat-pill">Combo: —</span>
+          <span class="stat-pill">Mods: —</span>
+        </div>
+        <div class="profile-actions">
+          <button id="pickB" class="btn cyan" type="button">Select Replay B</button>
+          <select id="skinSelectB" title="Skin for Player B">
+            <option value="default" selected>Skin B: default</option>
+          </select>
+          <button id="refreshApiB" class="btn" type="button">API B</button>
+          <button id="avatarBtnB" class="btn" type="button">Avatar B</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button id="queueBtn" class="btn primary" type="button">Render Queue (A → B) &amp; Play</button>
+        <button id="renderABtn" class="btn" type="button">Render A Only</button>
+        <button id="renderBBtn" class="btn" type="button">Render B Only</button>
+        <button id="cancelBtn" class="btn danger" type="button" disabled>Cancel</button>
+        <button id="playBtn" class="btn" type="button">Play / Pause</button>
+        <button id="resetBtn" class="btn" type="button">Reset</button>
+        <select id="audioSelect" title="Audio source">
+          <option value="A" selected>Audio: Player A</option>
+          <option value="B">Audio: Player B</option>
+          <option value="mute">Audio: Mute</option>
+        </select>
+        <select id="speedSelect" title="Playback speed">
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+        <button id="fullscreenBtn" class="btn" type="button">Fullscreen (F)</button>
+        <span id="timeReadout" class="time-readout">00:00.0 / 00:00.0</span>
+      </div>
+      <input id="scrubber" type="range" min="0" max="1000" value="0" />
+
+      <div class="queue-grid">
+        <div class="queue-item">
+          <div class="queue-head">
+            <span style="color:var(--pink)">Slot A (first)</span>
+            <span id="pctA">Waiting</span>
+          </div>
+          <div class="progress-track">
+            <div id="barA" class="progress-fill a"></div>
+          </div>
+          <div id="logA" class="queue-log">Ready</div>
+        </div>
+
+        <div class="queue-item">
+          <div class="queue-head">
+            <span style="color:var(--cyan)">Slot B (second)</span>
+            <span id="pctB">Waiting</span>
+          </div>
+          <div class="progress-track">
+            <div id="barB" class="progress-fill b"></div>
+          </div>
+          <div id="logB" class="queue-log">Ready</div>
+        </div>
+      </div>
+
+      <div id="rendererStatus" class="status" style="margin-top: 8px;">Checking bundled renderer...</div>
+    </div>
+
+    <div id="dualStage" class="players-stage">
+      <div class="stage-box a">
+        <div class="fs-profile">
+          <div id="fsAvatarA" class="fs-avatar">A</div>
+          <div class="fs-info">
+            <div class="fs-name-row">
+              <div id="fsNameA" class="fs-name">Player A</div>
+              <span id="fsFlagA" class="flag-pill hidden"></span>
+            </div>
+            <div id="fsStatsA" class="fs-stats"></div>
+          </div>
+        </div>
+        <div class="stage-header">
+          <span id="stageNameA" class="stage-title-a">Player A</span>
+          <span id="stagePosA" class="mono empty">x: —, y: —</span>
+        </div>
+        <div class="media-wrap">
+          <video id="videoA" class="hidden" playsinline></video>
+          <canvas id="canvasA" class="playfield" width="640" height="480"></canvas>
+        </div>
+        <div id="keysA" class="keys-row">
+          <span class="key-pill" data-k="m1">M1</span>
+          <span class="key-pill" data-k="m2">M2</span>
+          <span class="key-pill" data-k="k1">K1</span>
+          <span class="key-pill" data-k="k2">K2</span>
+          <span class="key-pill" data-k="smoke">SMK</span>
+        </div>
+      </div>
+
+      <div class="stage-box b">
+        <div class="fs-profile">
+          <div id="fsAvatarB" class="fs-avatar">B</div>
+          <div class="fs-info">
+            <div class="fs-name-row">
+              <div id="fsNameB" class="fs-name">Player B</div>
+              <span id="fsFlagB" class="flag-pill hidden"></span>
+            </div>
+            <div id="fsStatsB" class="fs-stats"></div>
+          </div>
+        </div>
+        <div class="stage-header">
+          <span id="stageNameB" class="stage-title-b">Player B</span>
+          <span id="stagePosB" class="mono empty">x: —, y: —</span>
+        </div>
+        <div class="media-wrap">
+          <video id="videoB" class="hidden" playsinline></video>
+          <canvas id="canvasB" class="playfield" width="640" height="480"></canvas>
+        </div>
+        <div id="keysB" class="keys-row">
+          <span class="key-pill" data-k="m1">M1</span>
+          <span class="key-pill" data-k="m2">M2</span>
+          <span class="key-pill" data-k="k1">K1</span>
+          <span class="key-pill" data-k="k2">K2</span>
+          <span class="key-pill" data-k="smoke">SMK</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Life Bar Comparison (HP over time)</h2>
+      <canvas id="lifeCanvas" class="lifebar" width="1200" height="105"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Head-to-Head Comparison</h2>
+      <div id="compareBox" class="empty">Select both replays to view the comparison.</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Player A Details</h2>
+        <div id="detailsA" class="empty">No replay loaded.</div>
+      </div>
+      <div class="card">
+        <h2>Player B Details</h2>
+        <div id="detailsB" class="empty">No replay loaded.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const bridge = window.replayApi || window.api || {};
+    const state = { A: null, B: null, videoA: null, videoB: null, avatarA: null, avatarB: null, apiA: null, apiB: null };
+    const player = { playing: false, currentMs: 0, maxMs: 0, speed: 1, audioSlot: "A", lastRafTs: null, idxA: 0, idxB: 0 };
+    const fallbackTimers = { A: null, B: null };
+    const slotValues = { A: 0, B: 0 };
+
+    (function initTrianglesBg() {
+      const canvas = document.getElementById("trianglesBg");
+      const ctx = canvas.getContext("2d");
+      const tris = [];
+
+      function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+      resize();
+      window.addEventListener("resize", resize);
+
+      for (let i = 0; i < 36; i++) {
+        tris.push({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          size: 16 + Math.random() * 64,
+          vy: 0.25 + Math.random() * 0.7,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.009,
+          alpha: 0.04 + Math.random() * 0.1,
+          hue: i % 3 === 0 ? "102, 217, 255" : "255, 102, 170",
+        });
+      }
+
+      function draw() {
+        if (!document.body.classList.contains("dual-fullscreen")) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (const t of tris) {
+            t.y -= t.vy;
+            t.rot += t.vRot;
+            if (t.y < -t.size * 2) { t.y = canvas.height + t.size * 2; t.x = Math.random() * canvas.width; }
+            ctx.save();
+            ctx.translate(t.x, t.y);
+            ctx.rotate(t.rot);
+            ctx.beginPath();
+            ctx.moveTo(0, -t.size);
+            ctx.lineTo(t.size * 0.866, t.size * 0.5);
+            ctx.lineTo(-t.size * 0.866, t.size * 0.5);
+            ctx.closePath();
+            ctx.fillStyle = `rgba(${t.hue}, ${t.alpha})`;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    })();
+
+    function normalizeMods(mods) {
+      const list = Array.isArray(mods) ? [...mods] : [];
+      if (list.includes("NC")) {
+        return list.filter((m) => m !== "DT");
+      }
+      return list;
+    }
+
+    function fmt(val) {
+      if (val === null || val === undefined || val === "") return "—";
+      if (typeof val === "number") return val.toLocaleString("en-US");
+      return String(val);
+    }
+
+    function fmtTime(ms) {
+      const s = Math.max(0, ms) / 1000;
+      const mins = Math.floor(s / 60);
+      const rem = (s % 60).toFixed(1).padStart(4, "0");
+      return `${String(mins).padStart(2, "0")}:${rem}`;
+    }
+
+    function calcAcc(r) {
+      const h = r.hits || {};
+      const total = (h.count300 || 0) + (h.count100 || 0) + (h.count50 || 0) + (h.countMiss || 0);
+      if (!total) return 0;
+      const weighted = (h.count300 || 0) * 300 + (h.count100 || 0) * 100 + (h.count50 || 0) * 50;
+      return (weighted / (total * 300)) * 100;
+    }
+
+    function getSkin(slot) { return document.getElementById(`skinSelect${slot}`).value || "default"; }
+
+    function applyOsuFolders(settings) {
+      if (!settings) return;
+      document.getElementById("osuBaseDirInput").value = settings.osuBaseDir || "";
+      document.getElementById("osuSubdirsInfo").textContent =
+        `Songs: ${settings.osuSongsDir || "—"} | Skins: ${settings.osuSkinsDir || "—"} | Replays: ${settings.osuReplaysDir || "—"}`;
+    }
+
+    function populateSkins(skins, dirs) {
+      if (!Array.isArray(skins) || !skins.length) return;
+      for (const slot of ["A", "B"]) {
+        const sel = document.getElementById(`skinSelect${slot}`);
+        const prev = sel.value;
+        sel.innerHTML = "";
+        for (const s of skins) {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = `Skin ${slot}: ${s}`;
+          sel.appendChild(opt);
+        }
+        if (skins.includes(prev)) sel.value = prev;
+      }
+      if (dirs && dirs.length) setRendererStatus(`Skins loaded (${skins.length}) from: ${dirs.join(" | ")}`, "ok");
+    }
+
+    function setRendererStatus(msg, mode = "normal") {
+      const el = document.getElementById("rendererStatus");
+      el.textContent = msg;
+      el.className = mode === "ok" ? "status ok" : mode === "err" ? "status err" : "status";
+    }
+
+    function applyAudioRouting() {
+      document.getElementById("videoA").muted = player.audioSlot !== "A";
+      document.getElementById("videoB").muted = player.audioSlot !== "B";
+    }
+
+    function renderFlagInto(el, countryCode) {
+      const code = (countryCode || "").toLowerCase();
+      if (!code) {
+        el.classList.add("hidden");
+        el.innerHTML = "";
+        return;
+      }
+      el.innerHTML = `<img class="flag-img" src="https://flagcdn.com/w40/${code}.png" srcset="https://flagcdn.com/w80/${code}.png 2x" alt="${countryCode}" onerror="this.remove()" /><span>${countryCode}</span>`;
+      el.title = countryCode;
+      el.classList.remove("hidden");
+    }
+
+    function updateProfileCard(slot) {
+      const r = state[slot];
+      const api = state[`api${slot}`];
+      const avatarPath = state[`avatar${slot}`];
+      const displayName = api?.username || r?.playerName || `Player ${slot}`;
+
+      let avatarHtml = "";
+      if (avatarPath) {
+        avatarHtml = `<img src="file:///${avatarPath.replace(/\\/g, "/")}?t=${Date.now()}" alt="${displayName}" />`;
+      } else if (api?.avatarUrl) {
+        avatarHtml = `<img src="${api.avatarUrl}" alt="${displayName}" />`;
+      } else {
+        avatarHtml = displayName.trim().slice(0, 2).toUpperCase() || slot;
+      }
+
+      const pills = [];
+      if (api?.globalRank) pills.push(`<span class="stat-pill rank">#${fmt(api.globalRank)}</span>`);
+      if (api?.countryRank) pills.push(`<span class="stat-pill">${api.countryCode} #${fmt(api.countryRank)}</span>`);
+      if (api?.pp) pills.push(`<span class="stat-pill">${Math.round(api.pp).toLocaleString("en-US")} pp</span>`);
+
+      if (r) {
+        const acc = calcAcc(r).toFixed(2) + "%";
+        const modsList = normalizeMods(r.mods);
+        const mods = modsList.length ? modsList.join(", ") : "NM";
+        pills.push(`<span class="stat-pill">Score: ${fmt(r.totalScore)}</span>`);
+        pills.push(`<span class="stat-pill">Acc: ${acc}</span>`);
+        pills.push(`<span class="stat-pill">Combo: ${fmt(r.maxCombo)}x</span>`);
+        pills.push(`<span class="stat-pill">Miss: ${fmt(r.hits?.countMiss)}</span>`);
+        pills.push(`<span class="stat-pill">Mods: ${mods}</span>`);
+      }
+
+      const statsHtml = pills.length ? pills.join("") : `<span class="stat-pill">Acc: —</span><span class="stat-pill">Combo: —</span><span class="stat-pill">Mods: —</span>`;
+
+      document.getElementById(`name${slot}`).textContent = displayName;
+      document.getElementById(`avatar${slot}`).innerHTML = avatarHtml;
+      document.getElementById(`stats${slot}`).innerHTML = statsHtml;
+      renderFlagInto(document.getElementById(`flag${slot}`), api?.countryCode);
+
+      document.getElementById(`fsName${slot}`).textContent = displayName;
+      document.getElementById(`fsAvatar${slot}`).innerHTML = avatarHtml;
+      document.getElementById(`fsStats${slot}`).innerHTML = statsHtml;
+      renderFlagInto(document.getElementById(`fsFlag${slot}`), api?.countryCode);
+    }
+
+    async function loadApiProfileForSlot(slot) {
+      if (!bridge.fetchOsuProfile) return;
+      const username = state[slot]?.playerName;
+      if (!username) return;
+      const res = await bridge.fetchOsuProfile(username);
+      if (res.ok && res.profile) {
+        state[`api${slot}`] = res.profile;
+        updateProfileCard(slot);
+        document.getElementById("apiStatus").textContent = `API profile loaded: ${res.profile.username} (#${fmt(res.profile.globalRank)}, ${res.profile.countryCode || "—"})`;
+        document.getElementById("apiStatus").className = "status ok";
+      } else {
+        document.getElementById("apiStatus").textContent = res.error || "API request failed.";
+        document.getElementById("apiStatus").className = "status err";
+      }
+    }
+
+    function stopFallbackTimer(slot) { if (fallbackTimers[slot]) { clearInterval(fallbackTimers[slot]); fallbackTimers[slot] = null; } }
+    function startFallbackTimer(slot) {
+      stopFallbackTimer(slot);
+      fallbackTimers[slot] = setInterval(() => {
+        if (slotValues[slot] < 90) {
+          slotValues[slot] = Math.min(90, slotValues[slot] + 1.5);
+          const v = Math.round(slotValues[slot]);
+          document.getElementById(`bar${slot}`).style.width = `${v}%`;
+          document.getElementById(`pct${slot}`).textContent = `${v}%`;
+        }
+      }, 600);
+    }
+
+    function setSlotProgress(slot, { state: st, line, slotPercent, hasPercent }) {
+      const bar = document.getElementById(`bar${slot}`);
+      const pct = document.getElementById(`pct${slot}`);
+      const log = document.getElementById(`log${slot}`);
+      if (line) log.textContent = line;
+      if (st === "running") {
+        if (hasPercent) {
+          stopFallbackTimer(slot);
+          const v = Math.max(0, Math.min(100, Math.round(slotPercent)));
+          slotValues[slot] = v; bar.style.width = `${v}%`; pct.textContent = `${v}%`;
+        } else if (!fallbackTimers[slot]) startFallbackTimer(slot);
+      } else if (st === "done") {
+        stopFallbackTimer(slot); slotValues[slot] = 100; bar.style.width = "100%"; pct.textContent = "100%";
+      } else if (st === "error" || st === "cancelled") {
+        stopFallbackTimer(slot); pct.textContent = st === "cancelled" ? "Cancelled" : "Error";
+      }
+    }
+
+    function attachVideo(slot, filePath) {
+      const videoEl = document.getElementById(`video${slot}`);
+      const canvasEl = document.getElementById(`canvas${slot}`);
+      state[`video${slot}`] = filePath;
+      videoEl.src = `file:///${filePath.replace(/\\/g, "/")}`;
+      videoEl.onerror = () => {
+        state[`video${slot}`] = null;
+        videoEl.classList.add("hidden");
+        canvasEl.classList.remove("hidden");
+        renderPlayerFrame();
+      };
+      videoEl.onloadedmetadata = () => {
+        videoEl.classList.remove("hidden");
+        canvasEl.classList.add("hidden");
+        applyAudioRouting();
+        player.maxMs = Math.max(player.maxMs, (videoEl.duration || 0) * 1000);
+        renderPlayerFrame();
+      };
+    }
+
+    function findFrameIndexAt(frames, timeMs, hintIndex) {
+      if (!frames || frames.length === 0) return -1;
+      let i = Math.max(0, Math.min(hintIndex || 0, frames.length - 1));
+      while (i + 1 < frames.length && frames[i + 1].timeMs <= timeMs) i++;
+      while (i > 0 && frames[i].timeMs > timeMs) i--;
+      return i;
+    }
+
+    function drawPlayfield(slot) {
+      const videoEl = document.getElementById(`video${slot}`);
+      const canvas = document.getElementById(`canvas${slot}`);
+      const replay = state[slot];
+      const posEl = document.getElementById(`stagePos${slot}`);
+      const keysEl = document.getElementById(`keys${slot}`);
+      const activeClass = slot === "A" ? "active-a" : "active-b";
+
+      const hasVideo = Boolean(state[`video${slot}`]) && !videoEl.error && videoEl.readyState >= 1;
+      videoEl.classList.toggle("hidden", !hasVideo);
+      canvas.classList.toggle("hidden", hasVideo);
+
+      if (hasVideo) {
+        const targetSec = player.currentMs / 1000;
+        if (Math.abs(videoEl.currentTime - targetSec) > 0.15 && Number.isFinite(videoEl.duration)) {
+          videoEl.currentTime = Math.min(targetSec, videoEl.duration);
+        }
+        videoEl.playbackRate = player.speed;
+        applyAudioRouting();
+        if (player.playing && videoEl.paused) videoEl.play().catch(() => {});
+        if (!player.playing && !videoEl.paused) videoEl.pause();
+        return;
+      }
+
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const padX = 48, padY = 38, fieldW = w - padX * 2, fieldH = h - padY * 2;
+      ctx.strokeStyle = "#34264a"; ctx.lineWidth = 1.5; ctx.strokeRect(padX, padY, fieldW, fieldH);
+
+      if (!replay || !replay.frames || replay.frames.length === 0) {
+        ctx.fillStyle = "#b0a3c7"; ctx.font = "18px system-ui, sans-serif";
+        ctx.fillText("No rendered video or replay frames yet", padX + 20, padY + 38);
+        posEl.textContent = "x: —, y: —";
+        keysEl.querySelectorAll(".key-pill").forEach((el) => el.classList.remove("active-a", "active-b"));
+        return;
+      }
+
+      const hint = slot === "A" ? player.idxA : player.idxB;
+      const idx = findFrameIndexAt(replay.frames, player.currentMs, hint);
+      if (slot === "A") player.idxA = idx; else player.idxB = idx;
+
+      const trailStart = Math.max(0, idx - 80);
+      ctx.beginPath();
+      let started = false;
+      for (let i = trailStart; i <= idx; i++) {
+        const f = replay.frames[i];
+        const px = padX + (f.x / 512) * fieldW, py = padY + (f.y / 384) * fieldH;
+        if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = slot === "A" ? "rgba(255, 102, 170, 0.65)" : "rgba(102, 217, 255, 0.65)";
+      ctx.lineWidth = 2.5; ctx.stroke();
+
+      const cur = replay.frames[idx];
+      const cx = padX + (cur.x / 512) * fieldW, cy = padY + (cur.y / 384) * fieldH;
+      ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fillStyle = slot === "A" ? "#ff66aa" : "#66d9ff"; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+
+      posEl.textContent = `x: ${cur.x.toFixed(0)}, y: ${cur.y.toFixed(0)}`;
+      const k = cur.keys || {};
+      keysEl.querySelectorAll(".key-pill").forEach((el) => el.classList.toggle(activeClass, Boolean(k[el.dataset.k])));
+    }
+
+    function drawLifeBar() {
+      const canvas = document.getElementById("lifeCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const maxMs = Math.max(player.maxMs, 1);
+
+      function plotSeries(replay, color) {
+        const pts = replay?.lifeBar || [];
+        if (pts.length === 0) return;
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const x = (p.timeMs / maxMs) * w, y = h - Math.max(0, Math.min(1, p.hp)) * (h - 14) - 7;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+      }
+      plotSeries(state.A, "#ff66aa");
+      plotSeries(state.B, "#66d9ff");
+
+      const playX = (player.currentMs / maxMs) * w;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(playX, 0); ctx.lineTo(playX, h); ctx.stroke();
+    }
+
+    function renderPlayerFrame() {
+      drawPlayfield("A"); drawPlayfield("B"); drawLifeBar();
+      document.getElementById("scrubber").value = player.maxMs > 0 ? Math.round((player.currentMs / player.maxMs) * 1000) : 0;
+      document.getElementById("timeReadout").textContent = `${fmtTime(player.currentMs)} / ${fmtTime(player.maxMs)}`;
+    }
+
+    function tick(ts) {
+      if (!player.playing) return;
+      if (player.lastRafTs !== null) {
+        player.currentMs += (ts - player.lastRafTs) * player.speed;
+        if (player.currentMs >= player.maxMs) { player.currentMs = player.maxMs; player.playing = false; }
+      }
+      player.lastRafTs = ts;
+      renderPlayerFrame();
+      if (player.playing) requestAnimationFrame(tick);
+    }
+
+    function renderDetails(r) {
+      if (!r) return `<div class="empty">No replay loaded.</div>`;
+      const h = r.hits || {};
+      const modsList = normalizeMods(r.mods);
+      return `<table>
+        <tr><th>Player Name</th><td>${fmt(r.playerName)}</td></tr>
+        <tr><th>File</th><td class="mono">${fmt(r.fileName)}</td></tr>
+        <tr><th>Mode</th><td>${fmt(r.mode)} (${r.modeIndex})</td></tr>
+        <tr><th>Client Version</th><td>${fmt(r.osuVersion)}</td></tr>
+        <tr><th>Beatmap MD5</th><td class="mono">${fmt(r.beatmapHash)}</td></tr>
+        <tr><th>Replay MD5</th><td class="mono">${fmt(r.replayHash)}</td></tr>
+        <tr><th>Timestamp</th><td>${fmt(r.timestampIso)}<br><span class="mono" style="color:var(--muted)">Ticks: ${fmt(r.timestampTicks)}</span></td></tr>
+        <tr><th>Score</th><td>${fmt(r.totalScore)}</td></tr>
+        <tr><th>Max Combo</th><td>${fmt(r.maxCombo)}x ${r.perfect ? "(FC)" : ""}</td></tr>
+        <tr><th>Mods</th><td>${(modsList.length ? modsList.join(", ") : "NM")} (${r.modsBitmask})</td></tr>
+        <tr><th>Hits</th><td>300: ${fmt(h.count300)} · 100: ${fmt(h.count100)} · 50: ${fmt(h.count50)} · Miss: ${fmt(h.countMiss)}<br>Geki: ${fmt(h.countGeki)} · Katu: ${fmt(h.countKatu)}</td></tr>
+        <tr><th>Life Bar</th><td>${fmt(r.lifeBar?.length ?? 0)} points</td></tr>
+        <tr><th>Replay Frames</th><td>${fmt(r.frameCount)} frames (LZMA: ${fmt(r.compressedLength)} bytes, Seed: ${fmt(r.seed)})</td></tr>
+        <tr><th>Online Score ID</th><td class="mono">${fmt(r.onlineScoreId)}</td></tr>
+      </table>`;
+    }
+
+    function renderCompare() {
+      const a = state.A, b = state.B, box = document.getElementById("compareBox");
+      if (!a || !b) { box.className = "empty"; box.textContent = "Select both replays to view the comparison."; return; }
+      const accA = calcAcc(a), accB = calcAcc(b);
+      const modsA = normalizeMods(a.mods).join(", ") || "NM";
+      const modsB = normalizeMods(b.mods).join(", ") || "NM";
+      const diffScore = (a.totalScore || 0) - (b.totalScore || 0), diffAcc = accA - accB, diffCombo = (a.maxCombo || 0) - (b.maxCombo || 0);
+      box.className = "";
+      box.innerHTML = `<table class="compare-table">
+        <thead><tr><th>Metric</th><th style="color:var(--pink)">Player A (${a.playerName || "—"})</th><th style="color:var(--cyan)">Player B (${b.playerName || "—"})</th><th>Difference (A − B)</th></tr></thead>
+        <tbody>
+          <tr><th>Mode</th><td class="a">${a.mode}</td><td class="b">${b.mode}</td><td>${a.mode === b.mode ? "Same" : "Different"}</td></tr>
+          <tr><th>Beatmap MD5</th><td class="a mono">${a.beatmapHash || "—"}</td><td class="b mono">${b.beatmapHash || "—"}</td><td>${a.beatmapHash === b.beatmapHash ? "Same Map" : "Different Map"}</td></tr>
+          <tr><th>Mods</th><td class="a">${modsA}</td><td class="b">${modsB}</td><td>—</td></tr>
+          <tr><th>Score</th><td class="a">${fmt(a.totalScore)}</td><td class="b">${fmt(b.totalScore)}</td><td>${diffScore >= 0 ? "+" : ""}${fmt(diffScore)}</td></tr>
+          <tr><th>Accuracy</th><td class="a">${accA.toFixed(2)}%</td><td class="b">${accB.toFixed(2)}%</td><td>${diffAcc >= 0 ? "+" : ""}${diffAcc.toFixed(2)}%</td></tr>
+          <tr><th>Max Combo</th><td class="a">${fmt(a.maxCombo)}x</td><td class="b">${fmt(b.maxCombo)}x</td><td>${diffCombo >= 0 ? "+" : ""}${diffCombo}x</td></tr>
+          <tr><th>Misses</th><td class="a">${fmt(a.hits?.countMiss)}</td><td class="b">${fmt(b.hits?.countMiss)}</td><td>${(a.hits?.countMiss ?? 0) - (b.hits?.countMiss ?? 0)}</td></tr>
+          <tr><th>Frames</th><td class="a">${fmt(a.frameCount)}</td><td class="b">${fmt(b.frameCount)}</td><td>${(a.frameCount ?? 0) - (b.frameCount ?? 0)}</td></tr>
+          <tr><th>Online Score ID</th><td class="a mono">${fmt(a.onlineScoreId)}</td><td class="b mono">${fmt(b.onlineScoreId)}</td><td>—</td></tr>
+        </tbody>
+      </table>`;
+    }
+
+    async function selectSlot(slot) {
+      if (!bridge.pickAndParse) return;
+      const parsed = await bridge.pickAndParse(slot);
+      if (!parsed) return;
+      state[slot] = parsed; state[`video${slot}`] = null; state[`api${slot}`] = null;
+      stopFallbackTimer(slot); slotValues[slot] = 0;
+
+      document.getElementById(`video${slot}`).classList.add("hidden");
+      document.getElementById(`canvas${slot}`).classList.remove("hidden");
+      document.getElementById(`bar${slot}`).style.width = "0%";
+      document.getElementById(`pct${slot}`).textContent = "Ready";
+      document.getElementById(`log${slot}`).textContent = "Replay loaded";
+
+      const modsText = normalizeMods(parsed.mods).join(",") || "NM";
+      player.maxMs = Math.max(player.maxMs, parsed.durationMs || 0);
+      document.getElementById(`meta${slot}`).textContent = `${parsed.fileName} · ${modsText}`;
+      document.getElementById(`stageName${slot}`).textContent = `Player ${slot} — ${parsed.playerName || "Unknown"} (${modsText})`;
+      document.getElementById(`details${slot}`).innerHTML = renderDetails(parsed);
+      updateProfileCard(slot); renderCompare(); renderPlayerFrame();
+      await loadApiProfileForSlot(slot);
+    }
+
+    async function selectAvatar(slot) {
+      if (!bridge.pickAvatar) return;
+      const filePath = await bridge.pickAvatar(slot);
+      if (!filePath) return;
+      state[`avatar${slot}`] = filePath;
+      updateProfileCard(slot);
+    }
+
+    async function toggleDualFullscreen() {
+      const wantOn = !document.body.classList.contains("dual-fullscreen");
+      document.body.classList.toggle("dual-fullscreen", wantOn);
+      try {
+        if (wantOn && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else if (!wantOn && document.fullscreenElement) await document.exitFullscreen();
+      } catch (_) {}
+      renderPlayerFrame();
+    }
+
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.body.classList.remove("dual-fullscreen"); renderPlayerFrame(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "f" || e.key === "F") toggleDualFullscreen();
+      if (e.key === "Escape" && document.body.classList.contains("dual-fullscreen")) toggleDualFullscreen();
+    });
+
+    function setBusy(busy) {
+      document.getElementById("queueBtn").disabled = busy;
+      document.getElementById("renderABtn").disabled = busy;
+      document.getElementById("renderBBtn").disabled = busy;
+      document.getElementById("cancelBtn").disabled = !busy;
+    }
+
+    bridge.onDanserProgress?.((payload) => { setSlotProgress(payload.slot, payload); setRendererStatus(`[Player ${payload.slot}] ${payload.line}`); });
+
+    document.getElementById("osuDirBtn").addEventListener("click", async () => {
+      if (!bridge.pickFolder) return;
+      const settings = await bridge.pickFolder("osuBaseDir");
+      applyOsuFolders(settings);
+      if (bridge.listSkins) {
+        const skinData = await bridge.listSkins();
+        populateSkins(skinData.skins, skinData.dirs);
+      }
+    });
+
+    document.getElementById("toggleApiBtn").addEventListener("click", () => { document.getElementById("apiBox").classList.toggle("open"); });
+
+    document.getElementById("saveApiBtn").addEventListener("click", async () => {
+      if (!bridge.saveOsuApiConfig) return;
+      const clientId = document.getElementById("osuClientId").value.trim();
+      const clientSecret = document.getElementById("osuClientSecret").value.trim();
+      const res = await bridge.saveOsuApiConfig({ clientId, clientSecret });
+      document.getElementById("osuClientSecret").value = "";
+      document.getElementById("apiStatus").textContent = res.hasSecret ? "Keys saved. Reloading profiles..." : "Client ID saved (secret missing).";
+      document.getElementById("apiStatus").className = res.hasSecret ? "status ok" : "status err";
+      await Promise.all([loadApiProfileForSlot("A"), loadApiProfileForSlot("B")]);
+    });
+
+    document.getElementById("refreshApiA").addEventListener("click", () => loadApiProfileForSlot("A"));
+    document.getElementById("refreshApiB").addEventListener("click", () => loadApiProfileForSlot("B"));
+
+    document.getElementById("renderABtn").addEventListener("click", async () => {
+      if (!bridge.renderSlot) return;
+      setBusy(true); setSlotProgress("A", { state: "running", line: "Starting render for Player A...", slotPercent: 0, hasPercent: false });
+      const res = await bridge.renderSlot("A", false, getSkin("A"));
+      setBusy(false); stopFallbackTimer("A");
+      if (!res.ok) { setRendererStatus(res.error, "err"); return; }
+      player.audioSlot = "A"; document.getElementById("audioSelect").value = "A";
+      attachVideo("A", res.videoPath); player.currentMs = 0; player.playing = true; player.lastRafTs = null;
+      setRendererStatus(`Player A ready (${res.cached ? "cached" : "rendered"}).`, "ok"); requestAnimationFrame(tick);
+    });
+
+    document.getElementById("renderBBtn").addEventListener("click", async () => {
+      if (!bridge.renderSlot) return;
+      setBusy(true); setSlotProgress("B", { state: "running", line: "Starting render for Player B...", slotPercent: 0, hasPercent: false });
+      const res = await bridge.renderSlot("B", false, getSkin("B"));
+      setBusy(false); stopFallbackTimer("B");
+      if (!res.ok) { setRendererStatus(res.error, "err"); return; }
+      player.audioSlot = "B"; document.getElementById("audioSelect").value = "B";
+      attachVideo("B", res.videoPath); player.currentMs = 0; player.playing = true; player.lastRafTs = null;
+      setRendererStatus(`Player B ready (${res.cached ? "cached" : "rendered"}).`, "ok"); requestAnimationFrame(tick);
+    });
+
+    document.getElementById("queueBtn").addEventListener("click", async () => {
+      if (!bridge.renderQueue) return;
+      setBusy(true); setRendererStatus("Queue started: Player A first, then Player B...");
+      const res = await bridge.renderQueue(false, getSkin("A"), getSkin("B"));
+      setBusy(false); stopFallbackTimer("A"); stopFallbackTimer("B");
+      if (res.videoA) attachVideo("A", res.videoA);
+      if (res.videoB) attachVideo("B", res.videoB);
+      if (!res.ok) { setRendererStatus(res.error, "err"); return; }
+      player.currentMs = 0; player.playing = true; player.lastRafTs = null;
+      setRendererStatus("Both replays rendered — synchronized playback active.", "ok"); requestAnimationFrame(tick);
+    });
+
+    document.getElementById("cancelBtn").addEventListener("click", async () => {
+      if (bridge.cancelRender) await bridge.cancelRender();
+      stopFallbackTimer("A"); stopFallbackTimer("B");
+      setBusy(false); setRendererStatus("Render cancelled.", "err");
+    });
+
+    document.getElementById("pickA").addEventListener("click", () => selectSlot("A"));
+    document.getElementById("pickB").addEventListener("click", () => selectSlot("B"));
+    document.getElementById("avatarBtnA").addEventListener("click", () => selectAvatar("A"));
+    document.getElementById("avatarBtnB").addEventListener("click", () => selectAvatar("B"));
+    document.getElementById("fullscreenBtn").addEventListener("click", toggleDualFullscreen);
+
+    document.getElementById("playBtn").addEventListener("click", () => { player.playing = !player.playing; player.lastRafTs = null; applyAudioRouting(); if (player.playing) requestAnimationFrame(tick); });
+    document.getElementById("resetBtn").addEventListener("click", () => { player.playing = false; player.currentMs = 0; player.idxA = 0; player.idxB = 0; player.lastRafTs = null; renderPlayerFrame(); });
+    document.getElementById("audioSelect").addEventListener("change", (e) => { player.audioSlot = e.target.value; applyAudioRouting(); });
+    document.getElementById("speedSelect").addEventListener("change", (e) => { player.speed = Number(e.target.value) || 1; });
+    document.getElementById("scrubber").addEventListener("input", (e) => { player.currentMs = (Number(e.target.value) / 1000) * player.maxMs; player.idxA = 0; player.idxB = 0; renderPlayerFrame(); });
+
+    (async () => {
+      applyAudioRouting(); updateProfileCard("A"); updateProfileCard("B");
+
+      if (bridge.getOsuApiConfig) {
+        const apiCfg = await bridge.getOsuApiConfig();
+        document.getElementById("osuClientId").value = apiCfg.clientId || "";
+        document.getElementById("apiStatus").textContent = apiCfg.hasSecret ? "Client ID & Secret loaded locally." : "No Client ID / Secret configured yet.";
+        document.getElementById("apiStatus").className = apiCfg.hasSecret ? "status ok" : "status";
+      }
+
+      if (bridge.listSkins) {
+        const skinData = await bridge.listSkins();
+        populateSkins(skinData.skins, skinData.dirs);
+      }
+
+      if (bridge.getDanserStatus) {
+        const status = await bridge.getDanserStatus();
+        if (status.settings) applyOsuFolders(status.settings);
+        const exePath = status.danserExe || status.path || "";
+        const found = Boolean(status.exists ?? status.found);
+        if (found) setRendererStatus(`Bundled renderer ready: ${exePath}`, "ok");
+        else setRendererStatus(`danser-cli.exe missing at: ${exePath}`, "err");
+      }
+      renderPlayerFrame();
+    })();
+  </script>
+</body>
+</html>
