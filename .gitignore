@@ -10,3 +10,6 @@ credentials.json
 .env
 .DS_Store
 Thumbs.db
+src-tauri/target/
+danser/danser.db
+danser/danser.log

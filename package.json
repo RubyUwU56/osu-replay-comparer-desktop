@@ -18,6 +18,9 @@
   "build": {
     "appId": "com.lena.osu-replay-compare",
     "productName": "osu! Replay Compare",
+    "directories": {
+      "output": "build-final"
+    },
     "files": [
       "src/**/*",
       "overlay/**/*",
