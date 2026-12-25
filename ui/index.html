@@ -1,0 +1,1041 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>osu! Replay Compare // HYPER HUD</title>
+  <style>
+    :root {
+      --bg: #05050a;
+      --panel: rgba(11, 13, 24, 0.86);
+      --panel-2: rgba(18, 22, 40, 0.94);
+      --line: rgba(120, 220, 255, 0.16);
+      --line-strong: rgba(120, 220, 255, 0.42);
+      --text: #eef7ff;
+      --muted: #7f93b5;
+      --a: #ff2a85;
+      --a-soft: rgba(255, 42, 133, 0.16);
+      --b: #00f0ff;
+      --b-soft: rgba(0, 240, 255, 0.16);
+      --acid: #b8ff2c;
+      --ok: #39ff9e;
+      --err: #ff4d6d;
+      --clip-card: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+      --clip-btn: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: "Chakra Petch", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse 80% 45% at 15% -5%, rgba(255, 42, 133, 0.16), transparent 60%),
+        radial-gradient(ellipse 75% 45% at 85% 0%, rgba(0, 240, 255, 0.16), transparent 60%),
+        linear-gradient(180deg, #070812 0%, var(--bg) 100%);
+      color: var(--text);
+      margin: 0;
+      padding: 18px 20px 36px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 42, 133, 0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(circle at 50% 25%, #000 35%, transparent 92%);
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.018) 0px,
+        rgba(255, 255, 255, 0.018) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+    #trianglesBg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; opacity: 0.55; }
+    .app-shell { position: relative; z-index: 1; max-width: 1520px; margin: 0 auto; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      padding: 12px 18px; margin-bottom: 14px;
+      background: linear-gradient(90deg, rgba(255, 42, 133, 0.12), rgba(10, 14, 28, 0.92) 38%, rgba(0, 240, 255, 0.12));
+      border: 1px solid var(--line-strong);
+      clip-path: var(--clip-card);
+      box-shadow: 0 0 32px rgba(0, 240, 255, 0.08);
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .hud-reticle {
+      position: relative; width: 28px; height: 28px; border: 1.5px solid var(--b);
+      transform: rotate(45deg); display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.55);
+    }
+    .hud-reticle::after {
+      content: ""; width: 8px; height: 8px; background: var(--a);
+      box-shadow: 0 0 10px var(--a);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 2.2px; text-transform: uppercase; }
+    .hud-sub { font-size: 10px; letter-spacing: 2.6px; color: var(--b); text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hud-chip {
+      font-family: ui-monospace, Consolas, monospace; font-size: 11px; letter-spacing: 1px;
+      padding: 5px 10px; border: 1px solid var(--line-strong); background: rgba(6, 9, 18, 0.85); color: var(--b);
+      text-transform: uppercase;
+    }
+    .hud-chip.pink { border-color: rgba(255, 42, 133, 0.6); color: #ff8ec0; }
+
+    .card {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      clip-path: var(--clip-card);
+      padding: 16px 20px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(14px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 36px rgba(0, 0, 0, 0.5);
+    }
+    .card::before {
+      content: ""; position: absolute; left: 0; top: 0; width: 42px; height: 2px;
+      background: linear-gradient(90deg, var(--b), transparent);
+    }
+    .card h2 {
+      margin: 0 0 11px; font-size: 11px; letter-spacing: 2.4px; text-transform: uppercase;
+      color: var(--b); font-family: ui-monospace, Consolas, monospace;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card h2::before { content: "//"; color: var(--a); font-weight: 900; }
+
+    .osu-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+    .osu-subdirs { margin-top: 8px; font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+    .api-box { display: none; }
+    .api-box.open { display: block; }
+    .api-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center; }
+    input[type="text"], input[type="password"] {
+      padding: 9px 13px; border: 1px solid var(--line-strong);
+      background: rgba(4, 6, 13, 0.92); color: var(--text);
+      font-family: ui-monospace, Consolas, monospace; font-size: 13px;
+      clip-path: var(--clip-btn);
+    }
+    input:focus { outline: none; border-color: var(--b); box-shadow: 0 0 14px rgba(0, 240, 255, 0.25); }
+
+    .profiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .profile-card {
+      position: relative;
+      background: linear-gradient(155deg, rgba(22, 16, 36, 0.94), rgba(7, 9, 18, 0.96));
+      border: 1px solid rgba(255, 42, 133, 0.42);
+      clip-path: var(--clip-card);
+      padding: 16px 18px;
+      box-shadow: 0 0 28px rgba(255, 42, 133, 0.1);
+    }
+    .profile-card[data-slot="B"] {
+      background: linear-gradient(155deg, rgba(10, 25, 38, 0.94), rgba(7, 9, 18, 0.96));
+      border-color: rgba(0, 240, 255, 0.42);
+      box-shadow: 0 0 28px rgba(0, 240, 255, 0.1);
+    }
+    .profile-top { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .avatar-box {
+      width: 72px; height: 72px; border: 2px solid var(--a);
+      background: linear-gradient(135deg, var(--a), #5c19ff);
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 22px; color: #05050a; overflow: hidden; flex-shrink: 0;
+      box-shadow: 0 0 18px rgba(255, 42, 133, 0.35);
+    }
+    .profile-card[data-slot="B"] .avatar-box {
+      border-color: var(--b); background: linear-gradient(135deg, var(--b), #1b5cff);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+    }
+    .avatar-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .profile-meta { flex: 1; min-width: 0; }
+    .profile-name-row { display: flex; align-items: center; gap: 8px; }
+    .profile-name { font-size: 21px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; }
+    .flag-pill {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11px;
+      padding: 2px 8px; border: 1px solid var(--line-strong); background: rgba(0, 0, 0, 0.55);
+      font-family: ui-monospace, Consolas, monospace; font-weight: 700;
+    }
+    .flag-img { width: 20px; height: 14px; object-fit: cover; display: block; }
+    .profile-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; font-family: ui-monospace, Consolas, monospace; }
+    .profile-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; font-size: 11px; font-family: ui-monospace, Consolas, monospace; }
+    .stat-pill { padding: 4px 9px; background: rgba(6, 9, 18, 0.85); border: 1px solid var(--line); letter-spacing: 0.4px; }
+    .stat-pill.rank { border-color: rgba(255, 42, 133, 0.65); color: #ff99c8; font-weight: 700; }
+    .profile-card[data-slot="B"] .stat-pill.rank { border-color: rgba(0, 240, 255, 0.65); color: #9df9ff; }
+    .profile-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .btn {
+      padding: 8px 14px; border: 1px solid var(--line-strong);
+      background: var(--panel-2); color: var(--text); font-weight: 700; font-size: 12px;
+      letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+      clip-path: var(--clip-btn); transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { border-color: var(--b); box-shadow: 0 0 14px rgba(0, 240, 255, 0.25); transform: translateY(-1px); }
+    .btn.primary { background: linear-gradient(135deg, var(--a), #ff6fb0); color: #06060b; border-color: transparent; box-shadow: 0 0 16px rgba(255, 42, 133, 0.35); }
+    .btn.cyan { background: linear-gradient(135deg, var(--b), #7cf7ff); color: #06060b; border-color: transparent; box-shadow: 0 0 16px rgba(0, 240, 255, 0.35); }
+    .btn.danger { background: rgba(255, 77, 109, 0.18); color: var(--err); border-color: rgba(255, 77, 109, 0.55); }
+    .btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; box-shadow: none; }
+    select {
+      padding: 8px 11px; border: 1px solid var(--line-strong); background: rgba(6, 9, 18, 0.92);
+      color: var(--text); font-family: ui-monospace, Consolas, monospace; font-size: 12px; max-width: 260px; clip-path: var(--clip-btn);
+    }
+    .status { font-size: 12px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; word-break: break-word; }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+    .time-readout { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--acid); margin-left: auto; letter-spacing: 1px; }
+    #scrubber { width: 100%; margin-top: 12px; accent-color: var(--a); height: 6px; cursor: pointer; }
+
+    .queue-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .queue-item { background: rgba(4, 6, 13, 0.9); border: 1px solid var(--line); padding: 10px 13px; clip-path: var(--clip-btn); }
+    .queue-head { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; margin-bottom: 6px; }
+    .progress-track { width: 100%; height: 8px; background: #030408; border: 1px solid rgba(255, 255, 255, 0.08); overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; transition: width 0.25s ease; }
+    .progress-fill.a { background: linear-gradient(90deg, #ff2a85, #ff99c8); box-shadow: 0 0 12px var(--a); }
+    .progress-fill.b { background: linear-gradient(90deg, #00f0ff, #b8ff2c); box-shadow: 0 0 12px var(--b); }
+    .queue-log { margin-top: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Consolas, monospace; }
+
+    .players-stage { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .stage-box {
+      position: relative; background: var(--panel); border: 1px solid var(--line);
+      clip-path: var(--clip-card); padding: 12px; display: flex; flex-direction: column; min-height: 0;
+    }
+    .stage-box.a { border-color: rgba(255, 42, 133, 0.45); }
+    .stage-box.b { border-color: rgba(0, 240, 255, 0.45); }
+    .stage-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; }
+    .stage-title-a { color: var(--a); font-weight: 800; }
+    .stage-title-b { color: var(--b); font-weight: 800; }
+    .media-wrap {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #020307;
+      border: 1px solid rgba(255, 255, 255, 0.12); overflow: hidden;
+    }
+    video, canvas.playfield { width: 100%; height: 100%; display: block; object-fit: contain; }
+    .hidden { display: none !important; }
+    .keys-row { display: flex; gap: 6px; margin-top: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+    .key-pill { padding: 3px 9px; background: rgba(6, 9, 18, 0.9); border: 1px solid var(--line); color: var(--muted); letter-spacing: 1px; }
+    .key-pill.active-a { background: var(--a); color: #05050a; border-color: transparent; font-weight: 800; box-shadow: 0 0 10px var(--a); }
+    .key-pill.active-b { background: var(--b); color: #05050a; border-color: transparent; font-weight: 800; box-shadow: 0 0 10px var(--b); }
+
+    .fs-profile { display: none; }
+    canvas.lifebar { width: 100%; height: 105px; display: block; background: #030409; border: 1px solid var(--line); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+    th, td { padding: 7px 9px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); text-align: left; vertical-align: top; }
+    th { color: var(--muted); width: 36%; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; }
+    .mono { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+    .compare-table td.a { color: var(--a); font-weight: 700; }
+    .compare-table td.b { color: var(--b); font-weight: 700; }
+    .empty { color: var(--muted); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+    #playBtn.is-playing, #fsPlayBtn.is-playing { background: linear-gradient(135deg, var(--acid), var(--b)); color: #05050a; border-color: transparent; }
+    .fs-controls { display: none; }
+
+    body.dual-fullscreen { padding: 0; overflow: hidden; background: #030409; }
+    body.dual-fullscreen::before, body.dual-fullscreen::after, body.dual-fullscreen #trianglesBg,
+    body.dual-fullscreen .app-shell > :not(#dualStage) { display: none !important; }
+    body.dual-fullscreen .app-shell { max-width: none; width: 100vw; height: 100vh; margin: 0; }
+    body.dual-fullscreen #dualStage {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+      width: 100vw; height: 100vh; margin: 0; padding: 14px 14px 80px;
+    }
+    body.dual-fullscreen .stage-header, body.dual-fullscreen .keys-row { display: none; }
+    body.dual-fullscreen .fs-profile {
+      display: flex; align-items: center; gap: 14px; padding: 10px 16px; margin-bottom: 10px;
+      background: linear-gradient(90deg, rgba(255, 42, 133, 0.16), rgba(6, 9, 18, 0.96));
+      border: 1px solid rgba(255, 42, 133, 0.55); clip-path: var(--clip-btn);
+    }
+    body.dual-fullscreen .stage-box.b .fs-profile {
+      background: linear-gradient(90deg, rgba(0, 240, 255, 0.16), rgba(6, 9, 18, 0.96));
+      border-color: rgba(0, 240, 255, 0.55);
+    }
+    body.dual-fullscreen .fs-avatar {
+      width: 64px; height: 64px; overflow: hidden; flex-shrink: 0;
+      border: 2px solid var(--a); background: var(--a);
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 22px; color: #05050a;
+    }
+    body.dual-fullscreen .stage-box.b .fs-avatar { border-color: var(--b); background: var(--b); }
+    body.dual-fullscreen .fs-avatar img, body.dual-fullscreen .fs-flag img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    body.dual-fullscreen .fs-name-row { display: flex; align-items: center; gap: 8px; }
+    body.dual-fullscreen .fs-name { font-size: 22px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+    body.dual-fullscreen .fs-flag {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11px;
+      padding: 2px 8px; border: 1px solid var(--line-strong); background: rgba(0, 0, 0, 0.65); font-family: ui-monospace, Consolas, monospace;
+    }
+    body.dual-fullscreen .fs-flag img { width: 20px; height: 14px; }
+    body.dual-fullscreen .fs-stats { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; font-family: ui-monospace, Consolas, monospace; margin-top: 5px; }
+    body.dual-fullscreen .media-wrap { width: 100%; flex: 1; min-height: 0; aspect-ratio: auto; border: 1px solid var(--line-strong); }
+    body.dual-fullscreen .fs-controls {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50;
+      padding: 8px 16px; background: rgba(6, 9, 18, 0.94); border: 1px solid var(--line-strong);
+      clip-path: var(--clip-btn); backdrop-filter: blur(12px);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="trianglesBg"></canvas>
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="hud-reticle"></div>
+        <div>
+          <h1>osu! Replay Compare</h1>
+          <div class="hud-sub">Dual Telemetry Deck // Synced Capture</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="hud-chip pink">DECK A</span>
+        <span class="hud-chip">DECK B</span>
+        <button id="toggleApiBtn" class="btn" type="button">osu! API Keys</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>osu! Folder</h2>
+      <div class="osu-row">
+        <input id="osuBaseDirInput" type="text" placeholder="Select or paste your osu! folder (e.g. D:\osu!)" />
+        <button id="osuDirBtn" class="btn primary" type="button">Select osu! Folder</button>
+      </div>
+      <div id="osuSubdirsInfo" class="osu-subdirs">Songs: — | Skins: — | Replays: —</div>
+    </div>
+
+    <div id="apiBox" class="card api-box open">
+      <h2>osu! API v2 (Client Credentials)</h2>
+      <div class="api-grid">
+        <input id="osuClientId" type="text" placeholder="Client ID" />
+        <input id="osuClientSecret" type="password" placeholder="Client Secret (leave blank to keep)" />
+        <button id="saveApiBtn" class="btn primary" type="button">Save &amp; Reload</button>
+      </div>
+      <div id="apiStatus" class="status" style="margin-top: 8px;">Not saved yet.</div>
+    </div>
+
+    <div class="profiles">
+      <div class="profile-card" data-slot="A">
+        <div class="profile-top">
+          <div id="avatarA" class="avatar-box">A</div>
+          <div class="profile-meta">
+            <div class="profile-name-row">
+              <div id="nameA" class="profile-name">Player A</div>
+              <span id="flagA" class="flag-pill hidden"></span>
+            </div>
+            <div id="metaA" class="profile-sub">No .osr file selected yet</div>
+          </div>
+        </div>
+        <div id="statsA" class="profile-stats">
+          <span class="stat-pill">Acc: —</span>
+          <span class="stat-pill">Combo: —</span>
+          <span class="stat-pill">Mods: —</span>
+        </div>
+        <div class="profile-actions">
+          <button id="pickA" class="btn primary" type="button">Select Replay A</button>
+          <select id="skinSelectA"><option value="default" selected>Skin A: default</option></select>
+          <button id="refreshApiA" class="btn" type="button">API A</button>
+          <button id="avatarBtnA" class="btn" type="button">Avatar A</button>
+        </div>
+      </div>
+
+      <div class="profile-card" data-slot="B">
+        <div class="profile-top">
+          <div id="avatarB" class="avatar-box">B</div>
+          <div class="profile-meta">
+            <div class="profile-name-row">
+              <div id="nameB" class="profile-name">Player B</div>
+              <span id="flagB" class="flag-pill hidden"></span>
+            </div>
+            <div id="metaB" class="profile-sub">No .osr file selected yet</div>
+          </div>
+        </div>
+        <div id="statsB" class="profile-stats">
+          <span class="stat-pill">Acc: —</span>
+          <span class="stat-pill">Combo: —</span>
+          <span class="stat-pill">Mods: —</span>
+        </div>
+        <div class="profile-actions">
+          <button id="pickB" class="btn cyan" type="button">Select Replay B</button>
+          <select id="skinSelectB"><option value="default" selected>Skin B: default</option></select>
+          <button id="refreshApiB" class="btn" type="button">API B</button>
+          <button id="avatarBtnB" class="btn" type="button">Avatar B</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button id="queueBtn" class="btn primary" type="button">Render Queue (A → B) &amp; Play</button>
+        <button id="renderABtn" class="btn" type="button">Render A Only</button>
+        <button id="renderBBtn" class="btn" type="button">Render B Only</button>
+        <button id="cancelBtn" class="btn danger" type="button" disabled>Cancel</button>
+        <button id="playBtn" class="btn" type="button">Play (Space)</button>
+        <button id="resetBtn" class="btn" type="button">Reset</button>
+        <select id="audioSelect">
+          <option value="both" selected>Audio: Both (A + B)</option>
+          <option value="A">Audio: Player A</option>
+          <option value="B">Audio: Player B</option>
+          <option value="mute">Audio: Mute</option>
+        </select>
+        <select id="speedSelect">
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+        <button id="fullscreenBtn" class="btn" type="button">Fullscreen (F)</button>
+        <span id="timeReadout" class="time-readout">00:00.0 / 00:00.0</span>
+      </div>
+      <input id="scrubber" type="range" min="0" max="1000" value="0" />
+      <div class="queue-grid">
+        <div class="queue-item">
+          <div class="queue-head"><span style="color:var(--a)">Slot A // Primary</span><span id="pctA">Waiting</span></div>
+          <div class="progress-track"><div id="barA" class="progress-fill a"></div></div>
+          <div id="logA" class="queue-log">Ready</div>
+        </div>
+        <div class="queue-item">
+          <div class="queue-head"><span style="color:var(--b)">Slot B // Secondary</span><span id="pctB">Waiting</span></div>
+          <div class="progress-track"><div id="barB" class="progress-fill b"></div></div>
+          <div id="logB" class="queue-log">Ready</div>
+        </div>
+      </div>
+      <div id="rendererStatus" class="status" style="margin-top: 8px;">Checking bundled renderer...</div>
+    </div>
+
+    <div id="dualStage" class="players-stage">
+      <div class="stage-box a">
+        <div class="fs-profile">
+          <div id="fsAvatarA" class="fs-avatar">A</div>
+          <div class="fs-info">
+            <div class="fs-name-row">
+              <div id="fsNameA" class="fs-name">Player A</div>
+              <span id="fsFlagA" class="fs-flag hidden"></span>
+            </div>
+            <div id="fsStatsA" class="fs-stats"></div>
+          </div>
+        </div>
+        <div class="stage-header"><span id="stageNameA" class="stage-title-a">Player A</span><span id="stagePosA" class="mono empty">x: —, y: —</span></div>
+        <div class="media-wrap"><video id="videoA" class="hidden" playsinline></video><canvas id="canvasA" class="playfield" width="640" height="480"></canvas></div>
+        <div id="keysA" class="keys-row"><span class="key-pill" data-k="m1">M1</span><span class="key-pill" data-k="m2">M2</span><span class="key-pill" data-k="k1">K1</span><span class="key-pill" data-k="k2">K2</span><span class="key-pill" data-k="smoke">SMK</span></div>
+      </div>
+      <div class="stage-box b">
+        <div class="fs-profile">
+          <div id="fsAvatarB" class="fs-avatar">B</div>
+          <div class="fs-info">
+            <div class="fs-name-row">
+              <div id="fsNameB" class="fs-name">Player B</div>
+              <span id="fsFlagB" class="fs-flag hidden"></span>
+            </div>
+            <div id="fsStatsB" class="fs-stats"></div>
+          </div>
+        </div>
+        <div class="stage-header"><span id="stageNameB" class="stage-title-b">Player B</span><span id="stagePosB" class="mono empty">x: —, y: —</span></div>
+        <div class="media-wrap"><video id="videoB" class="hidden" playsinline></video><canvas id="canvasB" class="playfield" width="640" height="480"></canvas></div>
+        <div id="keysB" class="keys-row"><span class="key-pill" data-k="m1">M1</span><span class="key-pill" data-k="m2">M2</span><span class="key-pill" data-k="k1">K1</span><span class="key-pill" data-k="k2">K2</span><span class="key-pill" data-k="smoke">SMK</span></div>
+      </div>
+      <div class="fs-controls">
+        <button id="fsPlayBtn" class="btn" type="button">Play (Space)</button>
+        <button id="fsExitBtn" class="btn" type="button">Exit (F / Esc)</button>
+      </div>
+    </div>
+
+    <div class="card"><h2>Life Bar Comparison (HP over time)</h2><canvas id="lifeCanvas" class="lifebar" width="1200" height="105"></canvas></div>
+    <div class="card"><h2>Head-to-Head Comparison</h2><div id="compareBox" class="empty">Select both replays to view the comparison.</div></div>
+    <div class="grid-2">
+      <div class="card"><h2>Player A Details</h2><div id="detailsA" class="empty">No replay loaded.</div></div>
+      <div class="card"><h2>Player B Details</h2><div id="detailsB" class="empty">No replay loaded.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tauriCore = window.__TAURI__?.core || null;
+    const tauriInvoke = tauriCore?.invoke || null;
+    const tauriEvent = window.__TAURI__?.event || null;
+    const tauriWindow = window.__TAURI__?.window || null;
+
+    const DEFAULT_VIDEOS = {
+      A: "F:\\osu-replay-desktop\\danser\\videos\\replay_A.mp4",
+      B: "F:\\osu-replay-desktop\\danser\\videos\\replay_B.mp4"
+    };
+
+    const bridge = window.replayApi || window.api || (tauriInvoke ? {
+      pickFolder: (key) => tauriInvoke("pick_folder", { key }),
+      setOsuBaseDir: (path) => tauriInvoke("set_osu_base_dir", { path }),
+      listSkins: () => tauriInvoke("list_skins"),
+      getDanserStatus: () => tauriInvoke("get_danser_status"),
+      pickAndParse: (slot) => tauriInvoke("pick_and_parse_replay", { slot }),
+      pickAvatar: (slot) => tauriInvoke("pick_avatar", { slot }),
+      getOsuApiConfig: () => tauriInvoke("get_osu_api_config"),
+      saveOsuApiConfig: ({ clientId, clientSecret }) => tauriInvoke("save_osu_api_config", { clientId, clientSecret }),
+      fetchOsuProfile: (username) => tauriInvoke("fetch_osu_profile", { username }),
+      renderSlot: (slot, force, skin) => tauriInvoke("render_slot", { slot, force, skin }),
+      renderQueue: (force, skinA, skinB) => tauriInvoke("render_queue", { force, skinA, skinB }),
+      cancelRender: () => tauriInvoke("cancel_render"),
+      setDualFullscreenNative: (enabled) => tauriInvoke("set_dual_fullscreen", { enabled }),
+      onDanserProgress: (cb) => {
+        if (!tauriEvent?.listen) return Promise.resolve(() => {});
+        return tauriEvent.listen("danser-progress", (ev) => cb(ev.payload));
+      }
+    } : {});
+
+    const state = { A: null, B: null, videoA: null, videoB: null, avatarA: null, avatarB: null, apiA: null, apiB: null, apiMsgA: "", apiMsgB: "", hasApiConfig: false };
+    const player = { playing: false, currentMs: 0, maxMs: 0, speed: 1, audioSlot: "both" };
+
+    function onClick(id, fn) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", fn);
+    }
+
+    async function setDualFullscreen(active) {
+      const next = Boolean(active);
+      document.body.classList.toggle("dual-fullscreen", next);
+      try {
+        if (bridge.setDualFullscreenNative) {
+          await bridge.setDualFullscreenNative(next);
+          return;
+        }
+      } catch (_) {}
+      try {
+        const win = tauriWindow?.getCurrentWindow?.();
+        if (win?.setDecorations) await win.setDecorations(!next);
+        if (win?.setFullscreen) await win.setFullscreen(next);
+      } catch (_) {}
+    }
+
+    function applyAudioMode() {
+      const mode = player.audioSlot;
+      const vA = document.getElementById("videoA");
+      const vB = document.getElementById("videoB");
+      if (vA) vA.muted = !(mode === "both" || mode === "A");
+      if (vB) vB.muted = !(mode === "both" || mode === "B");
+    }
+
+    function sanitizeVideoPath(slot, filePath) {
+      const fallback = DEFAULT_VIDEOS[slot];
+      if (!filePath || typeof filePath !== "string") return fallback;
+      const trimmed = filePath.trim();
+      if (/^[cC]:[\\/]/.test(trimmed)) return fallback;
+      return trimmed;
+    }
+
+    function toLocalMediaUrl(filePath, bustCache = false) {
+      if (!filePath) return "";
+      if (/^https?:\/\//i.test(filePath)) return filePath;
+      const base = tauriCore?.convertFileSrc
+        ? tauriCore.convertFileSrc(filePath)
+        : `file:///${String(filePath).replace(/\\/g, "/").replace(/^\/+/, "")}`;
+      if (!bustCache) return base;
+      const sep = base.includes("?") ? "&" : "?";
+      return `${base}${sep}t=${Date.now()}`;
+    }
+
+    function attachVideo(slot, filePath) {
+      const resolved = sanitizeVideoPath(slot, filePath);
+      const video = document.getElementById(`video${slot}`);
+      const canvas = document.getElementById(`canvas${slot}`);
+      if (!video || !resolved) return;
+      state[`video${slot}`] = resolved;
+      video.src = toLocalMediaUrl(resolved, true);
+      video.playbackRate = player.speed;
+      video.classList.remove("hidden");
+      if (canvas) canvas.classList.add("hidden");
+      video.load();
+      applyAudioMode();
+    }
+
+    function setSlotProgress(slot, pct, line) {
+      const bar = document.getElementById(`bar${slot}`);
+      const pctEl = document.getElementById(`pct${slot}`);
+      const logEl = document.getElementById(`log${slot}`);
+      if (line && logEl) logEl.textContent = line;
+      if (typeof pct === "number" && !Number.isNaN(pct)) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        if (bar) bar.style.width = `${clamped}%`;
+        if (pctEl) pctEl.textContent = `${Math.round(clamped)}%`;
+      }
+    }
+
+    function handleDanserProgress(payload) {
+      if (!payload) return;
+      const line = String(payload.line || payload.message || payload || "");
+      const slot = payload.slot === "B" || line.includes("[Player B]") ? "B" : "A";
+      const match = line.match(/Progress:\s*(\d+(?:\.\d+)?)%/i);
+      const pct = typeof payload.progress === "number"
+        ? payload.progress
+        : (match ? parseFloat(match[1]) : null);
+      setSlotProgress(slot, pct, line);
+      if (payload.done && payload.outputPath) {
+        attachVideo(slot, payload.outputPath);
+      }
+    }
+
+    function setBusy(busy) {
+      for (const id of ["queueBtn", "renderABtn", "renderBBtn"]) {
+        const el = document.getElementById(id);
+        if (el) el.disabled = busy;
+      }
+      const cancel = document.getElementById("cancelBtn");
+      if (cancel) cancel.disabled = !busy;
+    }
+
+    function setRendererStatus(msg, mode = "normal") {
+      const el = document.getElementById("rendererStatus");
+      if (!el) return;
+      el.textContent = msg;
+      el.className = mode === "ok" ? "status ok" : mode === "err" ? "status err" : "status";
+    }
+
+    function updatePlayButtons() {
+      const label = player.playing ? "Pause (Space)" : "Play (Space)";
+      for (const id of ["playBtn", "fsPlayBtn"]) {
+        const btn = document.getElementById(id);
+        if (!btn) continue;
+        btn.textContent = label;
+        btn.classList.toggle("is-playing", player.playing);
+      }
+    }
+
+    function fmtTime(ms) {
+      const sec = Math.max(0, (ms || 0) / 1000);
+      const m = Math.floor(sec / 60);
+      const s = (sec % 60).toFixed(1).padStart(4, "0");
+      return `${String(m).padStart(2, "0")}:${s}`;
+    }
+
+    function syncTimeReadout() {
+      const vA = document.getElementById("videoA");
+      const vB = document.getElementById("videoB");
+      const durA = Number.isFinite(vA?.duration) ? vA.duration * 1000 : 0;
+      const durB = Number.isFinite(vB?.duration) ? vB.duration * 1000 : 0;
+      const maxMs = Math.max(durA, durB, player.maxMs || 0);
+      player.maxMs = maxMs;
+      const curMs = vA && !vA.classList.contains("hidden") && Number.isFinite(vA.currentTime)
+        ? vA.currentTime * 1000
+        : player.currentMs;
+      player.currentMs = curMs;
+      const readout = document.getElementById("timeReadout");
+      if (readout) readout.textContent = `${fmtTime(curMs)} / ${fmtTime(maxMs)}`;
+      const scrubber = document.getElementById("scrubber");
+      if (scrubber && maxMs > 0) {
+        scrubber.value = String(Math.round((curMs / maxMs) * 1000));
+      }
+    }
+
+    async function togglePlayback(forcePlay = null) {
+      const vA = document.getElementById("videoA");
+      const vB = document.getElementById("videoB");
+      const shouldPlay = forcePlay !== null ? forcePlay : !player.playing;
+      applyAudioMode();
+      if (shouldPlay) {
+        player.playing = true;
+        updatePlayButtons();
+        for (const v of [vA, vB]) {
+          if (v && !v.classList.contains("hidden") && v.src) {
+            v.playbackRate = player.speed;
+            try { await v.play(); } catch (_) {}
+          }
+        }
+      } else {
+        player.playing = false;
+        updatePlayButtons();
+        for (const v of [vA, vB]) {
+          if (v && !v.classList.contains("hidden")) v.pause();
+        }
+      }
+    }
+
+    function fmt(val) {
+      if (val === null || val === undefined || val === "") return "—";
+      if (typeof val === "number") return val.toLocaleString("en-US");
+      return String(val);
+    }
+
+    function normalizeMods(mods) {
+      const list = Array.isArray(mods) ? [...mods] : [];
+      return list.includes("NC") ? list.filter((m) => m !== "DT") : list;
+    }
+
+    function calcAcc(r) {
+      const h = r?.hits || {};
+      const total = (h.count300 || 0) + (h.count100 || 0) + (h.count50 || 0) + (h.countMiss || 0);
+      if (!total) return 0;
+      return (((h.count300 || 0) * 300 + (h.count100 || 0) * 100 + (h.count50 || 0) * 50) / (total * 300)) * 100;
+    }
+
+    function applyOsuFolders(settings) {
+      if (!settings) return;
+      const input = document.getElementById("osuBaseDirInput");
+      if (input) input.value = settings.osuBaseDir || "";
+      const info = document.getElementById("osuSubdirsInfo");
+      if (info) {
+        info.textContent = `Songs: ${settings.osuSongsDir || "—"} | Skins: ${settings.osuSkinsDir || "—"} | Replays: ${settings.osuReplaysDir || "—"}`;
+      }
+    }
+
+    function populateSkins(skins) {
+      if (!Array.isArray(skins) || !skins.length) return;
+      for (const slot of ["A", "B"]) {
+        const sel = document.getElementById(`skinSelect${slot}`);
+        if (!sel) continue;
+        const prev = sel.value;
+        sel.innerHTML = "";
+        for (const s of skins) {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = `Skin ${slot}: ${s}`;
+          sel.appendChild(opt);
+        }
+        if (skins.includes(prev)) sel.value = prev;
+      }
+    }
+
+    function renderApiSummaryStatus() {
+      const el = document.getElementById("apiStatus");
+      if (!el) return;
+      const parts = [];
+      let hasErr = false;
+      if (state.apiA) parts.push(`A: ${state.apiA.username} (#${fmt(state.apiA.globalRank)})`);
+      else if (state.apiMsgA) { parts.push(`A: ${state.apiMsgA}`); hasErr = true; }
+      if (state.apiB) parts.push(`B: ${state.apiB.username} (#${fmt(state.apiB.globalRank)})`);
+      else if (state.apiMsgB) { parts.push(`B: ${state.apiMsgB}`); hasErr = true; }
+      if (!parts.length) return;
+      el.textContent = parts.join(" · ");
+      el.className = hasErr ? "status err" : "status ok";
+    }
+
+    function renderFlagInto(el, countryCode, extraClass = "") {
+      if (!el) return;
+      const code = (countryCode || "").toLowerCase();
+      if (!code) { el.classList.add("hidden"); el.innerHTML = ""; return; }
+      el.className = `${extraClass ? `${extraClass} ` : "flag-pill "}`.trim();
+      el.innerHTML = `<img class="flag-img" src="https://flagcdn.com/w40/${code}.png" alt="${countryCode}" onerror="this.remove()" /><span>${countryCode.toUpperCase()}</span>`;
+      el.classList.remove("hidden");
+    }
+
+    function resolveAvatarUrl(api, r) {
+      const direct = api?.avatarUrl || api?.avatar_url || r?.avatarUrl || r?.avatar_url || "";
+      if (direct) return direct;
+      const userId = api?.userId || api?.user_id || api?.id || r?.userId || r?.user_id || "";
+      if (userId) return `https://a.ppy.sh/${encodeURIComponent(userId)}`;
+      return "";
+    }
+
+    function updateProfileCard(slot) {
+      const r = state[slot];
+      const api = state[`api${slot}`];
+      const avatarPath = state[`avatar${slot}`];
+      const displayName = api?.username || r?.playerName || `Player ${slot}`;
+      const apiAvatar = resolveAvatarUrl(api, r);
+      const initials = displayName.trim().slice(0, 2).toUpperCase() || slot;
+
+      let avatarHtml = initials;
+      if (avatarPath) {
+        avatarHtml = `<img src="${toLocalMediaUrl(avatarPath)}" alt="${displayName}" onerror="this.parentElement.textContent='${initials}'" />`;
+      } else if (apiAvatar) {
+        avatarHtml = `<img src="${apiAvatar}" alt="${displayName}" referrerpolicy="no-referrer" onerror="this.parentElement.textContent='${initials}'" />`;
+      }
+
+      const countryCode = api?.countryCode || api?.country_code || r?.countryCode || "";
+      const globalRank = api?.globalRank ?? api?.global_rank ?? api?.rank;
+      const countryRank = api?.countryRank ?? api?.country_rank;
+      const pp = api?.pp;
+
+      const pills = [];
+      if (globalRank) pills.push(`<span class="stat-pill rank">#${fmt(globalRank)}</span>`);
+      if (countryRank && countryCode) pills.push(`<span class="stat-pill">${countryCode} #${fmt(countryRank)}</span>`);
+      if (pp) pills.push(`<span class="stat-pill">${Math.round(pp).toLocaleString("en-US")} pp</span>`);
+      if (r) {
+        const mods = normalizeMods(r.mods).join(", ") || "NM";
+        pills.push(`<span class="stat-pill">Score: ${fmt(r.totalScore)}</span>`);
+        pills.push(`<span class="stat-pill">Acc: ${calcAcc(r).toFixed(2)}%</span>`);
+        pills.push(`<span class="stat-pill">Combo: ${fmt(r.maxCombo)}x</span>`);
+        pills.push(`<span class="stat-pill">Miss: ${fmt(r.hits?.countMiss)}</span>`);
+        pills.push(`<span class="stat-pill">Mods: ${mods}</span>`);
+      }
+      const statsHtml = pills.length ? pills.join("") : `<span class="stat-pill">Acc: —</span><span class="stat-pill">Combo: —</span><span class="stat-pill">Mods: —</span>`;
+
+      document.getElementById(`name${slot}`).textContent = displayName;
+      document.getElementById(`avatar${slot}`).innerHTML = avatarHtml;
+      document.getElementById(`stats${slot}`).innerHTML = statsHtml;
+      renderFlagInto(document.getElementById(`flag${slot}`), countryCode, "flag-pill");
+
+      document.getElementById(`fsName${slot}`).textContent = displayName;
+      document.getElementById(`fsAvatar${slot}`).innerHTML = avatarHtml;
+      document.getElementById(`fsStats${slot}`).innerHTML = statsHtml;
+      renderFlagInto(document.getElementById(`fsFlag${slot}`), countryCode, "fs-flag");
+
+      const stageName = document.getElementById(`stageName${slot}`);
+      if (stageName) stageName.textContent = `${displayName}${r?.mods?.length ? ` (${normalizeMods(r.mods).join(", ")})` : ""}`;
+      const meta = document.getElementById(`meta${slot}`);
+      if (meta && r) meta.textContent = r.fileName || r.beatmapHash || "Replay loaded";
+    }
+
+    async function refreshApiForSlot(slot, silent = false) {
+      const name = state[slot]?.playerName || document.getElementById(`name${slot}`)?.textContent;
+      if (!name || /^Player [AB]$/i.test(name)) return;
+      const res = await bridge.fetchOsuProfile?.(name);
+      if (res?.ok && (res.profile || res.username)) {
+        state[`api${slot}`] = res.profile || res;
+        state[`apiMsg${slot}`] = "";
+        updateProfileCard(slot);
+        renderApiSummaryStatus();
+      } else if (!silent) {
+        state[`apiMsg${slot}`] = res?.error || "API lookup failed";
+        renderApiSummaryStatus();
+      }
+    }
+
+    function renderDetails(r) {
+      if (!r) return `<div class="empty">No replay loaded.</div>`;
+      const h = r.hits || {};
+      const mods = normalizeMods(r.mods).join(", ") || "NM";
+      return `<table>
+        <tr><th>Player Name</th><td>${fmt(r.playerName)}</td></tr>
+        <tr><th>File</th><td class="mono">${fmt(r.fileName)}</td></tr>
+        <tr><th>Mode</th><td>${fmt(r.mode)}</td></tr>
+        <tr><th>Mods</th><td>${mods}</td></tr>
+        <tr><th>Score</th><td>${fmt(r.totalScore)}</td></tr>
+        <tr><th>Accuracy</th><td>${calcAcc(r).toFixed(2)}%</td></tr>
+        <tr><th>Max Combo</th><td>${fmt(r.maxCombo)}x ${r.perfect ? "(FC)" : ""}</td></tr>
+        <tr><th>Hits</th><td>300: ${fmt(h.count300)} · 100: ${fmt(h.count100)} · 50: ${fmt(h.count50)} · Miss: ${fmt(h.countMiss)}</td></tr>
+        <tr><th>Beatmap MD5</th><td class="mono">${fmt(r.beatmapHash)}</td></tr>
+      </table>`;
+    }
+
+    function renderCompare() {
+      const a = state.A, b = state.B, box = document.getElementById("compareBox");
+      if (!box) return;
+      if (!a || !b) { box.className = "empty"; box.textContent = "Select both replays to view the comparison."; return; }
+      const accA = calcAcc(a), accB = calcAcc(b);
+      const diffScore = (a.totalScore || 0) - (b.totalScore || 0);
+      const diffAcc = accA - accB;
+      const diffCombo = (a.maxCombo || 0) - (b.maxCombo || 0);
+      box.className = "";
+      box.innerHTML = `<table class="compare-table">
+        <thead><tr><th>Metric</th><th style="color:var(--a)">${a.playerName || "Player A"}</th><th style="color:var(--b)">${b.playerName || "Player B"}</th><th>Difference (A − B)</th></tr></thead>
+        <tbody>
+          <tr><th>Mods</th><td class="a">${normalizeMods(a.mods).join(", ") || "NM"}</td><td class="b">${normalizeMods(b.mods).join(", ") || "NM"}</td><td>—</td></tr>
+          <tr><th>Score</th><td class="a">${fmt(a.totalScore)}</td><td class="b">${fmt(b.totalScore)}</td><td>${diffScore >= 0 ? "+" : ""}${fmt(diffScore)}</td></tr>
+          <tr><th>Accuracy</th><td class="a">${accA.toFixed(2)}%</td><td class="b">${accB.toFixed(2)}%</td><td>${diffAcc >= 0 ? "+" : ""}${diffAcc.toFixed(2)}%</td></tr>
+          <tr><th>Max Combo</th><td class="a">${fmt(a.maxCombo)}x</td><td class="b">${fmt(b.maxCombo)}x</td><td>${diffCombo >= 0 ? "+" : ""}${diffCombo}x</td></tr>
+          <tr><th>Misses</th><td class="a">${fmt(a.hits?.countMiss)}</td><td class="b">${fmt(b.hits?.countMiss)}</td><td>${(a.hits?.countMiss ?? 0) - (b.hits?.countMiss ?? 0)}</td></tr>
+        </tbody>
+      </table>`;
+    }
+
+    (function initTrianglesBg() {
+      const canvas = document.getElementById("trianglesBg");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const tris = [];
+      function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+      resize();
+      window.addEventListener("resize", resize);
+      for (let i = 0; i < 28; i++) {
+        tris.push({
+          x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+          size: 14 + Math.random() * 44, vy: 0.25 + Math.random() * 0.65,
+          rot: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 0.008,
+          alpha: 0.05 + Math.random() * 0.1, hue: i % 2 === 0 ? "0, 240, 255" : "255, 42, 133"
+        });
+      }
+      function draw() {
+        if (!document.body.classList.contains("dual-fullscreen")) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (const t of tris) {
+            t.y -= t.vy; t.rot += t.vRot;
+            if (t.y < -t.size * 2) { t.y = canvas.height + t.size * 2; t.x = Math.random() * canvas.width; }
+            ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.rot);
+            ctx.beginPath(); ctx.moveTo(0, -t.size); ctx.lineTo(t.size * 0.866, t.size * 0.5); ctx.lineTo(-t.size * 0.866, t.size * 0.5);
+            ctx.closePath(); ctx.strokeStyle = `rgba(${t.hue}, ${t.alpha * 1.6})`; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    })();
+
+    async function runRenderAction(mode) {
+      setBusy(true);
+      setSlotProgress("A", 0, "Starting...");
+      setSlotProgress("B", 0, "Waiting");
+      try {
+        let res;
+        if (mode === "A") res = await bridge.renderSlot?.("A", true, document.getElementById("skinSelectA")?.value || "default");
+        else if (mode === "B") res = await bridge.renderSlot?.("B", true, document.getElementById("skinSelectB")?.value || "default");
+        else res = await bridge.renderQueue?.(true, document.getElementById("skinSelectA")?.value || "default", document.getElementById("skinSelectB")?.value || "default");
+
+        const outA = res?.videoA || res?.outputA || DEFAULT_VIDEOS.A;
+        const outB = res?.videoB || res?.outputB || DEFAULT_VIDEOS.B;
+        if (mode === "A" || mode === "queue") attachVideo("A", outA);
+        if (mode === "B" || mode === "queue") attachVideo("B", outB);
+        setRendererStatus("Render completed.", "ok");
+      } catch (err) {
+        setRendererStatus(`Render failed: ${err?.message || err}`, "err");
+      } finally {
+        setBusy(false);
+        player.playing = false;
+        updatePlayButtons();
+      }
+    }
+
+    onClick("toggleApiBtn", () => {
+      document.getElementById("apiBox")?.classList.toggle("open");
+    });
+
+    onClick("osuDirBtn", async () => {
+      const picked = await bridge.pickFolder?.("osuBaseDir");
+      if (picked && typeof picked === "object" && "osuBaseDir" in picked) {
+        applyOsuFolders(picked);
+        const skins = await bridge.listSkins?.();
+        if (skins) populateSkins(skins.skins || skins);
+        return;
+      }
+      const manualDir = document.getElementById("osuBaseDirInput")?.value?.trim() || "";
+      if (manualDir) {
+        const res = await bridge.setOsuBaseDir?.(manualDir);
+        if (res) applyOsuFolders(res);
+      }
+    });
+
+    onClick("saveApiBtn", async () => {
+      const clientId = document.getElementById("osuClientId")?.value?.trim() || "";
+      const clientSecret = document.getElementById("osuClientSecret")?.value || "";
+      const res = await bridge.saveOsuApiConfig?.({ clientId, clientSecret });
+      const status = document.getElementById("apiStatus");
+      if (status) {
+        status.textContent = res?.ok ? "API keys saved." : (res?.error || "Save failed.");
+        status.className = res?.ok ? "status ok" : "status err";
+      }
+      if (res?.ok) {
+        state.hasApiConfig = true;
+        await refreshApiForSlot("A", true);
+        await refreshApiForSlot("B", true);
+      }
+    });
+
+    for (const slot of ["A", "B"]) {
+      onClick(`pick${slot}`, async () => {
+        const r = await bridge.pickAndParse?.(slot);
+        if (r) {
+          state[slot] = r;
+          updateProfileCard(slot);
+          renderCompare();
+          const detailsEl = document.getElementById(`details${slot}`);
+          if (detailsEl) detailsEl.innerHTML = renderDetails(r);
+          if (state.hasApiConfig) refreshApiForSlot(slot, true);
+        }
+      });
+      onClick(`avatarBtn${slot}`, async () => {
+        const p = await bridge.pickAvatar?.(slot);
+        if (p) { state[`avatar${slot}`] = p; updateProfileCard(slot); }
+      });
+      onClick(`refreshApi${slot}`, () => refreshApiForSlot(slot, false));
+    }
+
+    onClick("queueBtn", () => runRenderAction("queue"));
+    onClick("renderABtn", () => runRenderAction("A"));
+    onClick("renderBBtn", () => runRenderAction("B"));
+    onClick("cancelBtn", async () => {
+      try { await bridge.cancelRender?.(); } finally { setBusy(false); }
+    });
+    onClick("playBtn", () => togglePlayback());
+    onClick("fsPlayBtn", () => togglePlayback());
+    onClick("resetBtn", async () => {
+      await togglePlayback(false);
+      for (const id of ["videoA", "videoB"]) {
+        const v = document.getElementById(id);
+        if (v) v.currentTime = 0;
+      }
+      player.currentMs = 0;
+      syncTimeReadout();
+    });
+
+    const audioSelect = document.getElementById("audioSelect");
+    if (audioSelect) {
+      audioSelect.addEventListener("change", (e) => {
+        player.audioSlot = e.target.value;
+        applyAudioMode();
+      });
+    }
+
+    const speedSelect = document.getElementById("speedSelect");
+    if (speedSelect) {
+      speedSelect.addEventListener("change", (e) => {
+        player.speed = parseFloat(e.target.value) || 1;
+        for (const id of ["videoA", "videoB"]) {
+          const v = document.getElementById(id);
+          if (v) v.playbackRate = player.speed;
+        }
+      });
+    }
+
+    const scrubber = document.getElementById("scrubber");
+    if (scrubber) {
+      scrubber.addEventListener("input", (e) => {
+        if (!player.maxMs) return;
+        const targetSec = ((parseFloat(e.target.value) || 0) / 1000) * (player.maxMs / 1000);
+        for (const id of ["videoA", "videoB"]) {
+          const v = document.getElementById(id);
+          if (v && !v.classList.contains("hidden") && Number.isFinite(v.duration)) {
+            v.currentTime = Math.min(v.duration, targetSec);
+          }
+        }
+        syncTimeReadout();
+      });
+    }
+
+    onClick("fullscreenBtn", () => setDualFullscreen(true));
+    onClick("fsExitBtn", () => setDualFullscreen(false));
+
+    document.addEventListener("keydown", (e) => {
+      if (e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+      if (e.code === "Space") { e.preventDefault(); togglePlayback(); }
+      else if (e.key === "f" || e.key === "F") setDualFullscreen(!document.body.classList.contains("dual-fullscreen"));
+      else if (e.key === "Escape") setDualFullscreen(false);
+    });
+
+    for (const id of ["videoA", "videoB"]) {
+      const v = document.getElementById(id);
+      if (!v) continue;
+      v.addEventListener("loadedmetadata", syncTimeReadout);
+      v.addEventListener("timeupdate", syncTimeReadout);
+      v.addEventListener("error", () => {
+        setRendererStatus(`Video error on ${id}: check assetProtocol scope & backend path for F:\\osu-replay-desktop\\danser\\videos`, "err");
+      });
+    }
+
+    bridge.onDanserProgress?.(handleDanserProgress);
+
+    (async () => {
+      try {
+        const cfg = await bridge.getOsuApiConfig?.();
+        if (cfg) {
+          if (cfg.clientId) {
+            const idInput = document.getElementById("osuClientId");
+            if (idInput) idInput.value = cfg.clientId;
+          }
+          state.hasApiConfig = Boolean(cfg.hasSecret || cfg.clientId);
+        }
+      } catch (_) {}
+      try {
+        const status = await bridge.getDanserStatus?.();
+        if (status) {
+          setRendererStatus(status.message || "Renderer ready.", "ok");
+          if (status.settings) applyOsuFolders(status.settings);
+        } else {
+          setRendererStatus("Renderer ready.", "ok");
+        }
+      } catch (_) {
+        setRendererStatus("Renderer status unavailable.", "normal");
+      }
+      try {
+        const skins = await bridge.listSkins?.();
+        if (skins) populateSkins(skins.skins || skins);
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>

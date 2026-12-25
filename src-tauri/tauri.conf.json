@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "osu! Replay Compare",
+  "version": "1.0.1",
+  "identifier": "com.lena.osu-replay-compare",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "security": {
+      "capabilities": ["default"],
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "F:/osu-replay-desktop/danser/videos/**",
+          "F:\\osu-replay-desktop\\danser\\videos\\**",
+          "F:/osu-replay-desktop/danser/renders/**",
+          "F:\\osu-replay-desktop\\danser\\renders\\**"
+        ]
+      }
+    },
+    "windows": [
+      {
+        "title": "osu! Replay Compare",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 960,
+        "minHeight": 640
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "app", "dmg"],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    }
+  }
+}
