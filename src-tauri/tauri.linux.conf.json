@@ -18,7 +18,8 @@
         "depends": [
           "libc6 (>= 2.38)",
           "gstreamer1.0-plugins-good",
-          "gstreamer1.0-libav"
+          "gstreamer1.0-libav",
+          "gstreamer1.0-pulseaudio"
         ]
       },
       "appimage": {
