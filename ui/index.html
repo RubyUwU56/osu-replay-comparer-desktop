@@ -516,7 +516,6 @@
       const fallback = DEFAULT_VIDEOS[slot];
       if (!filePath || typeof filePath !== "string") return fallback;
       const trimmed = filePath.trim();
-      if (/^[cC]:[\\/]/.test(trimmed)) return fallback;
       return trimmed;
     }
 
@@ -1004,7 +1003,7 @@
       v.addEventListener("loadedmetadata", syncTimeReadout);
       v.addEventListener("timeupdate", syncTimeReadout);
       v.addEventListener("error", () => {
-        setRendererStatus(`Video error on ${id}: check assetProtocol scope & backend path for F:\\osu-replay-desktop\\danser\\videos`, "err");
+        setRendererStatus(`Video error on ${id}: the rendered video could not be loaded.`, "err");
       });
     }
 

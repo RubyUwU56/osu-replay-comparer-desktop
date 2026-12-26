@@ -12,12 +12,7 @@
       "capabilities": ["default"],
       "assetProtocol": {
         "enable": true,
-        "scope": [
-          "F:/osu-replay-desktop/danser/videos/**",
-          "F:\\osu-replay-desktop\\danser\\videos\\**",
-          "F:/osu-replay-desktop/danser/renders/**",
-          "F:\\osu-replay-desktop\\danser\\renders\\**"
-        ]
+        "scope": ["$APPCACHE/renders/**"]
       }
     },
     "windows": [

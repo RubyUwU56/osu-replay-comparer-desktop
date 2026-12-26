@@ -1,0 +1,72 @@
+name: Build Windows (Tauri)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Without these files the app would build, but could not render.
+      - name: Check bundled danser
+        run: |
+          cd release-assets/danser
+          for f in danser-cli.exe danser-core.dll assets.dpak SDL3.dll bass.dll bass_fx.dll bassmix.dll libyuv.dll ffmpeg/ffmpeg.exe ffmpeg/ffprobe.exe settings/default.json; do
+            test -s "$f" || { echo "::error::release-assets/danser/$f is missing"; exit 1; }
+          done
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build Tauri app (Windows installer)
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+        working-directory: src-tauri
+
+      - name: Install and start the app
+        shell: pwsh
+        run: |
+          $setup = Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $dir = Join-Path $env:LOCALAPPDATA 'osu! Replay Compare'
+          foreach ($f in 'danser/danser-cli.exe', 'danser/danser-core.dll', 'danser/assets.dpak', 'danser/ffmpeg/ffmpeg.exe', 'danser/settings/default.json') {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "$f was not installed" }
+          }
+          $app = Start-Process (Join-Path $dir 'osu-replay-compare.exe') -PassThru
+          Start-Sleep 10
+          if ($app.HasExited) { throw "The app stopped with code $($app.ExitCode)" }
+          Stop-Process $app
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-tauri-installer
+          if-no-files-found: error
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+
+      - name: Attach installer to GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: src-tauri/target/release/bundle/nsis/*-setup.exe
