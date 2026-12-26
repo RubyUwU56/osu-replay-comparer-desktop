@@ -13,3 +13,8 @@ Thumbs.db
 src-tauri/target/
 danser/danser.db
 danser/danser.log
+
+# Private: API key, logs with user names, local databases
+apikey.txt
+*.log
+*.db
