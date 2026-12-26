@@ -177,9 +177,8 @@ fn mac_danser_data_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
     app.path().app_data_dir().ok().map(|d| d.join("danser"))
 }
 
-/// Settings for the bundled Mac danser. Its ffmpeg only has Apple's H.264 encoder, not libx264.
-#[cfg(target_os = "macos")]
-fn mac_danser_patch(settings: &AppSettings, out_dir: &Path) -> String {
+/// Settings passed to danser for one render: the user's osu! folders and where the video goes.
+fn danser_patch(settings: &AppSettings, out_dir: &Path) -> String {
     let mut general = serde_json::Map::new();
     for (key, dir) in [
         ("OsuSongsDir", &settings.osu_songs_dir),
@@ -190,21 +189,46 @@ fn mac_danser_patch(settings: &AppSettings, out_dir: &Path) -> String {
             general.insert(key.into(), dir.as_str().into());
         }
     }
-    serde_json::json!({
-        "General": general,
-        "Recording": {
-            "OutputDir": out_dir,
-            "Encoder": "h264_videotoolbox",
-            "custom": { "CustomOptions": "-b:v 12M -allow_sw 1" },
-            "PixelFormat": "nv12",
-            "AudioCodec": "aac"
-        }
-    })
-    .to_string()
+    // The ffmpeg in the Mac app only has Apple's H.264 encoder, not libx264.
+    #[cfg(target_os = "macos")]
+    let recording = serde_json::json!({
+        "OutputDir": out_dir,
+        "Encoder": "h264_videotoolbox",
+        "custom": { "CustomOptions": "-b:v 12M -allow_sw 1" },
+        "PixelFormat": "nv12",
+        "AudioCodec": "aac"
+    });
+    #[cfg(not(target_os = "macos"))]
+    let recording = serde_json::json!({ "OutputDir": out_dir });
+    serde_json::json!({ "General": general, "Recording": recording }).to_string()
+}
+
+/// Starts a program without opening a console window on Windows.
+fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
 }
 
 #[cfg(not(target_os = "macos"))]
 fn find_danser_exe(app: &tauri::AppHandle) -> PathBuf {
+    // The installer puts danser next to the app.
+    if let Ok(resources) = app.path().resource_dir() {
+        // danser and ffmpeg cannot work with Windows' long path prefix.
+        let resources = resources.to_string_lossy();
+        let resources = Path::new(resources.strip_prefix(r"\\?\").unwrap_or(&resources));
+        let bundled = resources.join("danser").join("danser-cli.exe");
+        if bundled.exists() {
+            return bundled;
+        }
+    }
+
     let candidates = [
         Some(PathBuf::from("danser/danser-cli.exe")),
         Some(PathBuf::from("danser/danser.exe")),
@@ -690,7 +714,7 @@ fn execute_danser_slot_blocking(
         },
     );
 
-    let mut cmd = Command::new(&exe);
+    let mut cmd = hidden_command(&exe);
     cmd.arg("-replay")
         .arg(&replay)
         .arg("-record")
@@ -713,6 +737,9 @@ fn execute_danser_slot_blocking(
         }
     }
 
+    let settings = state.settings.lock().unwrap().clone();
+    cmd.arg("-sPatch").arg(danser_patch(&settings, &out_dir));
+
     #[cfg(target_os = "macos")]
     let mac_data_dir = mac_danser_data_dir(app);
     #[cfg(target_os = "macos")]
@@ -721,8 +748,6 @@ fn execute_danser_slot_blocking(
             let _ = fs::create_dir_all(data);
             cmd.env("DANSER_DATA_DIR", data);
         }
-        let settings = state.settings.lock().unwrap().clone();
-        cmd.arg("-sPatch").arg(mac_danser_patch(&settings, &out_dir));
         // danser.log is written to the data folder
         mac_data_dir.as_deref()
     };
@@ -913,11 +938,11 @@ fn cancel_render(state: State<'_, AppState>) -> serde_json::Value {
     };
     if let Some(id) = pid {
         #[cfg(windows)]
-        let _ = Command::new("taskkill")
+        let _ = hidden_command("taskkill")
             .args(["/PID", &id.to_string(), "/F", "/T"])
             .output();
         #[cfg(not(windows))]
-        let _ = Command::new("/bin/kill")
+        let _ = hidden_command("/bin/kill")
             .args(["-KILL", &id.to_string()])
             .output();
     }

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["nsis"],
+    "resources": {
+      "../release-assets/danser/*.exe": "danser/",
+      "../release-assets/danser/*.dll": "danser/",
+      "../release-assets/danser/assets.dpak": "danser/assets.dpak",
+      "../release-assets/danser/ffmpeg/*": "danser/ffmpeg/",
+      "../release-assets/danser/settings/default.json": "danser/settings/default.json",
+      "../release-assets/danser/settings/launcher.json": "danser/settings/launcher.json"
+    }
+  }
+}

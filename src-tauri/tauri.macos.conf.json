@@ -1,13 +1,5 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "app": {
-    "security": {
-      "assetProtocol": {
-        "enable": true,
-        "scope": ["$APPCACHE/renders/**"]
-      }
-    }
-  },
   "bundle": {
     "macOS": { "minimumSystemVersion": "13.0", "signingIdentity": "-" }
   }
