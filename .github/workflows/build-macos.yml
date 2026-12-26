@@ -68,6 +68,14 @@ jobs:
           test -x "$app/Contents/Resources/danser/danser-cli"
           codesign --verify --deep --strict "$app"
 
+      - name: Name the installers after the Mac's chip
+        run: |
+          cd "src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
+          for f in *.dmg; do
+            n="${f/_aarch64.dmg/_Silicon.dmg}"; n="${n/_x64.dmg/_Intel.dmg}"
+            [ "$n" = "$f" ] || mv "$f" "$n"
+          done
+
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:

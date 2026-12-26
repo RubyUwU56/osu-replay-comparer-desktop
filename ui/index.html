@@ -455,6 +455,7 @@
     const tauriEvent = window.__TAURI__?.event || null;
     const tauriWindow = window.__TAURI__?.window || null;
 
+    const IS_LINUX = /Linux/.test(navigator.userAgent);
     const DEFAULT_VIDEOS = {
       A: "F:\\osu-replay-desktop\\danser\\videos\\replay_A.mp4",
       B: "F:\\osu-replay-desktop\\danser\\videos\\replay_B.mp4"
@@ -536,12 +537,30 @@
       const canvas = document.getElementById(`canvas${slot}`);
       if (!video || !resolved) return;
       state[`video${slot}`] = resolved;
-      video.src = toLocalMediaUrl(resolved, true);
+      const url = toLocalMediaUrl(resolved, true);
+      if (IS_LINUX) loadVideoBlob(video, url);
+      else video.src = url;
       video.playbackRate = player.speed;
       video.classList.remove("hidden");
       if (canvas) canvas.classList.add("hidden");
-      video.load();
+      if (!IS_LINUX) video.load();
       applyAudioMode();
+    }
+
+    // WebKitGTK cannot play videos from Tauri's asset protocol, so on Linux the file is read first.
+    async function loadVideoBlob(video, url) {
+      video.dataset.source = url;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (video.dataset.source !== url) return;
+        if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
+        video.src = URL.createObjectURL(new Blob([blob], { type: "video/mp4" }));
+        video.playbackRate = player.speed;
+      } catch (err) {
+        setRendererStatus(`Video error on ${video.id}: ${err?.message || err}`, "err");
+      }
     }
 
     function setSlotProgress(slot, pct, line) {

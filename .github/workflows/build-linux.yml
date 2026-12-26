@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+env:
+  DANSER_VERSION: 0.12.1
+  DANSER_SHA256: b3aa87e9cd2b8697d643c4834dd9b671682cb9800843733122e4dce1ad3794d0
+
 jobs:
   build-linux:
     runs-on: ubuntu-22.04
@@ -25,20 +29,35 @@ jobs:
             curl \
             wget \
             file \
+            unzip \
+            xvfb \
             libxdo-dev \
             libssl-dev \
             libayatana-appindicator3-dev \
-            librsvg2-dev
+            librsvg2-dev \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-libav
+
+      # danser's official Linux release. The checksum pins the exact file.
+      - name: Get danser
+        run: |
+          curl -fsSL -o danser.zip "https://github.com/Wieku/danser-go/releases/download/$DANSER_VERSION/danser-$DANSER_VERSION-linux.zip"
+          echo "$DANSER_SHA256  danser.zip" | sha256sum -c -
+          mkdir -p linux-danser/files/settings
+          unzip -q danser.zip -d linux-danser/files
+          cp release-assets/danser/settings/default.json linux-danser/files/settings/
+          cd linux-danser/files
+          for f in danser-cli libdanser-core.so assets.dpak libSDL3.so libbass.so libbass_fx.so libbassmix.so libyuv.so ffmpeg/bin/ffmpeg ffmpeg/bin/ffprobe; do
+            test -s "$f" || { echo "::error::danser file $f is missing"; exit 1; }
+          done
+          chmod +x danser-cli ffmpeg/bin/*
+          tar --owner=0 --group=0 -czf ../danser-linux.tar.gz .
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-
-      - name: Install npm dependencies
-        if: hashFiles('package-lock.json') != ''
-        run: npm ci
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -48,20 +67,32 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --locked
-
       - name: Build Tauri app (Linux bundles)
-        run: cargo tauri build
+        run: npx --yes @tauri-apps/cli@2 build --bundles deb,appimage
         working-directory: src-tauri
+
+      - name: Install and start the app
+        run: |
+          sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
+          data="$HOME/.local/share/com.lena.osu-replay-compare"
+          check() {
+            rm -rf "$data"
+            xvfb-run -a "$@" & pid=$!
+            sleep 20
+            kill -0 $pid || { echo "::error::The app stopped"; exit 1; }
+            test -x "$data/danser/danser-cli" || { echo "::error::danser was not unpacked"; exit 1; }
+            pkill -f osu-replay-compare || true
+            wait $pid || true
+          }
+          check osu-replay-compare
+          check ./src-tauri/target/release/bundle/appimage/*.AppImage --appimage-extract-and-run
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
           name: linux-tauri-bundles
-          if-no-files-found: warn
+          if-no-files-found: error
           path: |
-            src-tauri/target/release/osu-replay-compare
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
 
@@ -70,6 +101,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            src-tauri/target/release/osu-replay-compare
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage

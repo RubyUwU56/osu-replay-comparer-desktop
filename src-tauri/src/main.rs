@@ -216,7 +216,50 @@ fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     cmd
 }
 
-#[cfg(not(target_os = "macos"))]
+/// The Linux packages are read-only, but danser writes next to itself. So the app carries it as an
+/// archive and unpacks it into the user's data folder.
+#[cfg(target_os = "linux")]
+fn find_danser_exe(app: &tauri::AppHandle) -> PathBuf {
+    let dir = app.path().app_data_dir().unwrap_or_default().join("danser");
+    let archive = app
+        .path()
+        .resource_dir()
+        .unwrap_or_default()
+        .join("danser-linux.tar.gz");
+    if let Err(e) = unpack_danser(&archive, &dir) {
+        eprintln!("danser could not be unpacked: {e}");
+    }
+    dir.join("danser-cli")
+}
+
+/// Unpacks danser on the first start and after an update of the app.
+#[cfg(target_os = "linux")]
+fn unpack_danser(archive: &Path, dir: &Path) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
+    static LOCK: Mutex<()> = Mutex::new(());
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+    let meta = fs::metadata(archive).map_err(|e| format!("{}: {e}", archive.display()))?;
+    let version = format!("{} {} {}", env!("CARGO_PKG_VERSION"), meta.len(), meta.mtime());
+    let marker = dir.join(".unpacked");
+    if fs::read_to_string(&marker).is_ok_and(|v| v == version) {
+        return Ok(());
+    }
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let out = Command::new("tar")
+        .arg("-xzf")
+        .arg(archive)
+        .arg("-C")
+        .arg(dir)
+        .output()
+        .map_err(|e| format!("tar: {e}"))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).into_owned());
+    }
+    fs::write(&marker, version).map_err(|e| e.to_string())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn find_danser_exe(app: &tauri::AppHandle) -> PathBuf {
     // The installer puts danser next to the app.
     if let Ok(resources) = app.path().resource_dir() {
@@ -739,6 +782,12 @@ fn execute_danser_slot_blocking(
 
     let settings = state.settings.lock().unwrap().clone();
     cmd.arg("-sPatch").arg(danser_patch(&settings, &out_dir));
+
+    // The AppImage's own libraries are not meant for danser.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("APPDIR").is_some() {
+        cmd.env_remove("LD_LIBRARY_PATH");
+    }
 
     #[cfg(target_os = "macos")]
     let mac_data_dir = mac_danser_data_dir(app);
