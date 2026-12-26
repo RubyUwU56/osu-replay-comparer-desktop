@@ -30,7 +30,7 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev
 
-      - name: Setup Node.js (falls Frontend-Schritte nötig sind)
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -47,6 +47,16 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+
+      - name: Cache tauri-cli
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: tauri-cli-linux
+          cache-binaries: true
+          shared-key: tauri-cli
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --locked
 
       - name: Build Tauri app (Linux bundles)
         run: cargo tauri build
