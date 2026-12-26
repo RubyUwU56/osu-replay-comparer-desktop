@@ -867,8 +867,9 @@
         else if (mode === "B") res = await bridge.renderSlot?.("B", true, document.getElementById("skinSelectB")?.value || "default");
         else res = await bridge.renderQueue?.(true, document.getElementById("skinSelectA")?.value || "default", document.getElementById("skinSelectB")?.value || "default");
 
-        const outA = res?.videoA || res?.outputA || DEFAULT_VIDEOS.A;
-        const outB = res?.videoB || res?.outputB || DEFAULT_VIDEOS.B;
+        if (res?.ok === false) throw new Error(res.error || "Unknown error");
+        const outA = res?.videoA || res?.outputA || res?.videoPath || DEFAULT_VIDEOS.A;
+        const outB = res?.videoB || res?.outputB || res?.videoPath || DEFAULT_VIDEOS.B;
         if (mode === "A" || mode === "queue") attachVideo("A", outA);
         if (mode === "B" || mode === "queue") attachVideo("B", outB);
         setRendererStatus("Render completed.", "ok");

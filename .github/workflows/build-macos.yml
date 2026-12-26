@@ -14,13 +14,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target:
-          - aarch64-apple-darwin
-          - x86_64-apple-darwin
+        include:
+          - target: aarch64-apple-darwin
+            danser: arm64
+            config: tauri.mac-arm64.conf.json
+          - target: x86_64-apple-darwin
+            danser: x86_64
+            config: tauri.mac-x64.conf.json
     runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      # Without these files the app would build, but could not render.
+      - name: Check bundled danser
+        run: |
+          cd "mac-danser/${{ matrix.danser }}"
+          for f in danser-cli ffmpeg ffprobe assets.dpak libSDL3.dylib libbass.dylib libbass_fx.dylib libbassmix.dylib libyuv.dylib; do
+            test -s "$f" || { echo "::error::mac-danser/${{ matrix.danser }}/$f is missing"; exit 1; }
+          done
+          chmod +x danser-cli ffmpeg ffprobe
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -46,8 +59,14 @@ jobs:
         run: cargo install tauri-cli --locked
 
       - name: Build Tauri app (macOS bundles)
-        run: cargo tauri build --target ${{ matrix.target }}
+        run: cargo tauri build --target ${{ matrix.target }} --bundles app,dmg --config ${{ matrix.config }}
         working-directory: src-tauri
+
+      - name: Verify app
+        run: |
+          app="src-tauri/target/${{ matrix.target }}/release/bundle/macos/osu! Replay Compare.app"
+          test -x "$app/Contents/Resources/danser/danser-cli"
+          codesign --verify --deep --strict "$app"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
