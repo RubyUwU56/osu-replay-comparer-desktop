@@ -459,7 +459,8 @@
   </div>
 
   <script>
-    if (/Linux/.test(navigator.userAgent)) document.documentElement.classList.add("linux");
+    const IS_LINUX = /Linux/.test(navigator.userAgent);
+    if (IS_LINUX) document.documentElement.classList.add("linux");
     const tauriCore = window.__TAURI__?.core || null;
     const tauriInvoke = tauriCore?.invoke || null;
     const tauriEvent = window.__TAURI__?.event || null;
@@ -535,7 +536,8 @@
       const base = tauriCore?.convertFileSrc
         ? tauriCore.convertFileSrc(filePath)
         : `file:///${String(filePath).replace(/\\/g, "/").replace(/^\/+/, "")}`;
-      if (!bustCache) return base;
+      // WebKitGTK cannot load videos from the asset protocol if the URL has a query.
+      if (!bustCache || IS_LINUX) return base;
       const sep = base.includes("?") ? "&" : "?";
       return `${base}${sep}t=${Date.now()}`;
     }
