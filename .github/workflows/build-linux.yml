@@ -55,8 +55,11 @@ jobs:
         run: cargo tauri build
         working-directory: src-tauri
 
-      - name: List generated target files
-        run: find src-tauri/target/release -maxdepth 4 -type f \( -name "*.deb" -o -name "*.AppImage" -o -executable \) | head -n 50
+      - name: Debug bundle output
+        run: |
+          ls -la src-tauri/target/release || true
+          ls -la src-tauri/target/release/bundle || true
+          find src-tauri/target/release/bundle -type f 2>/dev/null || true
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
