@@ -276,6 +276,15 @@
       padding: 8px 16px; background: rgba(6, 9, 18, 0.94); border: 1px solid var(--line-strong);
       clip-path: var(--clip-btn); backdrop-filter: blur(12px);
     }
+
+    /* WebKitGTK draws dropdowns white, which hides the light text. */
+    html.linux select {
+      -webkit-appearance: none; appearance: none;
+      padding-right: 24px;
+      background: var(--panel-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23eef7ff'/%3E%3C/svg%3E") no-repeat right 8px center;
+      color: var(--text);
+    }
+    html.linux option { background: #12162a; color: var(--text); }
   </style>
 </head>
 <body>
@@ -450,6 +459,7 @@
   </div>
 
   <script>
+    if (/Linux/.test(navigator.userAgent)) document.documentElement.classList.add("linux");
     const tauriCore = window.__TAURI__?.core || null;
     const tauriInvoke = tauriCore?.invoke || null;
     const tauriEvent = window.__TAURI__?.event || null;
