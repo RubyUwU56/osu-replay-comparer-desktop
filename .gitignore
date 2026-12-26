@@ -18,3 +18,6 @@ danser/danser.log
 apikey.txt
 *.log
 *.db
+
+# danser for Linux, downloaded by the build workflow
+linux-danser/
