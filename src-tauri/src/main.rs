@@ -783,10 +783,10 @@ fn execute_danser_slot_blocking(
     let settings = state.settings.lock().unwrap().clone();
     cmd.arg("-sPatch").arg(danser_patch(&settings, &out_dir));
 
-    // The AppImage's own libraries are not meant for danser.
+    // danser's ffmpeg needs the libraries next to it. This also keeps the AppImage's own ones out.
     #[cfg(target_os = "linux")]
-    if std::env::var_os("APPDIR").is_some() {
-        cmd.env_remove("LD_LIBRARY_PATH");
+    if let Some(dir) = exe_dir {
+        cmd.env("LD_LIBRARY_PATH", dir.join("ffmpeg").join("lib"));
     }
 
     #[cfg(target_os = "macos")]
