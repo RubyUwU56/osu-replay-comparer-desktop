@@ -15,7 +15,8 @@ env:
 
 jobs:
   build-linux:
-    runs-on: ubuntu-22.04
+    # danser's Linux release needs glibc 2.38, so it does not run on Ubuntu 22.04.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -74,11 +75,14 @@ jobs:
       - name: Install and start the app
         run: |
           sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
-          data="$HOME/.local/share/com.lena.osu-replay-compare"
+          data="${XDG_DATA_HOME:-$HOME/.local/share}/com.lena.osu-replay-compare"
           check() {
             rm -rf "$data"
             xvfb-run -a "$@" & pid=$!
-            sleep 20
+            for i in $(seq 60); do
+              sleep 1
+              if [ -f "$data/danser/.unpacked" ]; then break; fi
+            done
             kill -0 $pid || { echo "::error::The app stopped"; exit 1; }
             test -x "$data/danser/danser-cli" || { echo "::error::danser was not unpacked"; exit 1; }
             pkill -f osu-replay-compare || true
