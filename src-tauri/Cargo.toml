@@ -1,6 +1,6 @@
 [package]
 name = "osu-replay-compare"
-version = "1.0.1"
+version = "1.1.0"
 description = "osu! replay compare desktop app"
 authors = ["Lena"]
 edition = "2021"
